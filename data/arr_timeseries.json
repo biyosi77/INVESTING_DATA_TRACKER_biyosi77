@@ -236,5 +236,12 @@
     "value_usd_b":81.0,
     "confidence":"Confident",
     "source":"Epoch AI"
+  },
+  {
+    "date":"2026-11-30",
+    "company":"OpenAI",
+    "value_usd_b":50.0,
+    "confidence":"Likely",
+    "source":"Epoch AI"
   }
 ]
