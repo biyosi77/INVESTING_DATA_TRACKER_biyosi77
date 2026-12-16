@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 import pandas as pd
 import requests
 from dotenv import load_dotenv
-from report_and_viz import BRAND_TAG, COUNTRY_DB_PATH, DB_PATH, OUT_DIR, calc_metrics
+from report_and_viz import BRAND_TAG, COUNTRY_DB_PATH, DB_PATH, OUT_DIR, calc_metrics, shift_ym
 
 load_dotenv(encoding="utf-8-sig")
 
@@ -48,9 +48,54 @@ REPORT_DB_SCHEMA = {
     "출처": {"rich_text": {}},
 }
 
+CHART_SECTIONS = [
+    (
+        "1. 반도체 메모리 수출",
+        [
+            ("chart_01_mem_dram.png", "01. DRAM (모듈제외 / 모듈)"),
+            ("chart_02_mem_hbm_nand.png", "02. MCP(HBM) / NAND"),
+            ("chart_03_mem_ssd_total.png", "03. SSD / 메모리 전체"),
+        ],
+    ),
+    (
+        "2. 기판 · 패키징 소재 · IT부품 수출",
+        [
+            ("chart_04_sub_ccl_probe.png", "04. CCL / 프로브카드"),
+            ("chart_05_sub_pcb_fpcb.png", "05. PCB(경성) / FPCB(연성)"),
+            ("chart_06_sub_mlcc_lead.png", "06. MLCC / 리드프레임"),
+            ("chart_07_sub_solder_pi.png", "07. 솔더볼 / PI필름"),
+        ],
+    ),
+    (
+        "3. 반도체 장비 수출입 (CAPEX · 국가별 비중)",
+        [
+            ("chart_08_equip_import.png", "08. 반도체 장비 수입 (국내 CAPEX)"),
+            ("chart_09_equip_export.png", "09. 반도체 장비 수출"),
+        ],
+    ),
+    (
+        "4. 전력기기 · 변압기 수출",
+        [
+            ("chart_10_power_uhv.png", "10. 변압기 전체 / 초고압(10,000kVA초과)"),
+            ("chart_11_power_med_dry.png", "11. 중대형 유입식 / 건식 대형 변압기"),
+        ],
+    ),
+]
+
 
 def kst_today() -> str:
     return (datetime.now(timezone.utc) + timedelta(hours=9)).strftime("%Y-%m-%d")
+
+
+def normalize_notion_id(raw: str) -> str:
+    if not raw:
+        return ""
+    clean = raw.strip().split("?")[0].rstrip("/")
+    m_uuid = re.findall(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", clean)
+    if m_uuid:
+        return m_uuid[-1]
+    m_hex = re.findall(r"[0-9a-fA-F]{32}", clean)
+    return m_hex[-1] if m_hex else clean
 
 
 def safe_round(val, digits: int = 2):
@@ -79,15 +124,40 @@ def notion_request(method: str, path: str, headers: dict, payload: dict = None) 
     return resp.json()
 
 
-def ensure_db_schema(headers: dict, db_id: str, required_props: dict) -> str:
-    """Detect the DB title column name and patch any missing properties."""
-    db_info = notion_request("GET", f"/databases/{db_id}", headers)
-    props = db_info.get("properties", {})
-    title_prop = next((name for name, cfg in props.items() if cfg.get("type") == "title"), "이름")
-    missing = {k: v for k, v in required_props.items() if k not in props}
-    if missing:
-        notion_request("PATCH", f"/databases/{db_id}", headers, {"properties": missing})
-    return title_prop
+def resolve_or_create_database(
+    headers: dict, target_id: str, default_title: str, required_props: dict
+) -> tuple[str, str]:
+    """Resolve a Notion database ID (or auto-create an inline DB inside a parent page) and ensure schema."""
+    resp = requests.get(f"{NOTION_API_BASE}/databases/{target_id}", headers=headers, timeout=20)
+    time.sleep(0.35)
+    if resp.ok:
+        props = resp.json().get("properties", {})
+        title_prop = next((name for name, cfg in props.items() if cfg.get("type") == "title"), "이름")
+        missing = {k: v for k, v in required_props.items() if k not in props}
+        if missing:
+            notion_request("PATCH", f"/databases/{target_id}", headers, {"properties": missing})
+        return target_id, title_prop
+
+    if resp.status_code == 400 and "is a page" in resp.text:
+        children = notion_request("GET", f"/blocks/{target_id}/children?page_size=100", headers)
+        for blk in children.get("results", []):
+            if blk.get("type") == "child_database":
+                return resolve_or_create_database(headers, blk["id"], default_title, required_props)
+
+        created = notion_request(
+            "POST",
+            "/databases",
+            headers,
+            {
+                "parent": {"type": "page_id", "page_id": target_id},
+                "is_inline": True,
+                "title": [{"type": "text", "text": {"content": default_title}}],
+                "properties": {"이름": {"title": {}}, **required_props},
+            },
+        )
+        return created["id"], "이름"
+
+    raise RuntimeError(f"Notion API error ({resp.status_code} /databases/{target_id}): {resp.text}")
 
 
 def build_item_rows(df: pd.DataFrame, cdf: pd.DataFrame, months_limit: int = 1) -> list:
@@ -126,13 +196,13 @@ def build_item_rows(df: pd.DataFrame, cdf: pd.DataFrame, months_limit: int = 1) 
                 "updated_at": str(meta.get("updated_at", kst_today())),
             })
 
-    t_df = df[df["period_type"].isin(["10D", "20D"])].copy()
+    t_df = df[(df["period_type"].isin(["10D", "20D"])) & (df["group"] == "TENTATIVE")].copy()
     if not t_df.empty:
         t_df["p_rank"] = t_df["period_type"].map({"10D": 1, "20D": 2})
         latest_t = t_df.sort_values(["base_ym", "p_rank"]).iloc[-1]
         t_ym = str(latest_t["base_ym"])
         t_period = str(latest_t["period_type"])
-        t_metrics = calc_metrics(df, t_ym, t_period)
+        t_metrics = calc_metrics(t_df, t_ym, t_period)
         t_meta_sub = t_df[(t_df["base_ym"] == t_ym) & (t_df["period_type"] == t_period)].set_index("item_key")
 
         for key in TENTATIVE_FOCUS_KEYS:
@@ -159,6 +229,41 @@ def build_item_rows(df: pd.DataFrame, cdf: pd.DataFrame, months_limit: int = 1) 
                 "updated_at": str(meta.get("updated_at", kst_today())),
             })
 
+    man_df = df[(df["period_type"].isin(["10D", "20D"])) & (df["group"] != "TENTATIVE")].copy()
+    if not man_df.empty:
+        man_df["p_rank"] = man_df["period_type"].map({"10D": 1, "20D": 2})
+        latest_man = man_df.sort_values(["base_ym", "p_rank"]).iloc[-1]
+        man_ym = str(latest_man["base_ym"])
+        man_pt = str(latest_man["period_type"])
+        man_sub = man_df[(man_df["base_ym"] == man_ym) & (man_df["period_type"] == man_pt)]
+        prev_m_rows = m_df[m_df["base_ym"] == shift_ym(man_ym, -1)].set_index("item_key")
+
+        for _, mr in man_sub.iterrows():
+            key = str(mr["item_key"])
+            prc = float(mr["unit_price_kg"])
+            mom_prc = 0.0
+            if key in prev_m_rows.index and prc > 0:
+                prev_prc = float(prev_m_rows.loc[key, "unit_price_kg"])
+                if prev_prc > 0:
+                    mom_prc = ((prc / prev_prc) - 1.0) * 100.0
+            rows.append({
+                "title": f"{man_ym} | {man_pt} | {mr['item_name']}",
+                "base_ym": man_ym,
+                "period_type": man_pt,
+                "group": str(mr["group"]),
+                "flow": str(mr["flow"]),
+                "item_key": key,
+                "item_name": str(mr["item_name"]),
+                "amt_mn": safe_round(float(mr["amount_usd"]) / 1_000_000.0, 2),
+                "yoy_amt": None,
+                "mom_amt": None,
+                "unit_price": safe_round(prc, 1),
+                "mom_prc": safe_round(mom_prc, 1),
+                "is_ath": False,
+                "countries": "",
+                "updated_at": str(mr.get("updated_at", kst_today())),
+            })
+
     return rows
 
 
@@ -178,7 +283,9 @@ def find_page_by_title(headers: dict, db_id: str, title_prop: str, title_val: st
 
 
 def sync_items_to_notion(headers: dict, db_id: str, rows: list):
-    title_prop = ensure_db_schema(headers, db_id, ITEM_DB_SCHEMA)
+    resolved_db_id, title_prop = resolve_or_create_database(
+        headers, db_id, "관세청 품목별 수출입 DB", ITEM_DB_SCHEMA
+    )
     created, updated = 0, 0
     for r in rows:
         props = {
@@ -198,12 +305,12 @@ def sync_items_to_notion(headers: dict, db_id: str, rows: list):
             "주요국비중": _rt(r["countries"]),
             "업데이트일": {"date": {"start": r["updated_at"]}},
         }
-        page_id = find_page_by_title(headers, db_id, title_prop, r["title"])
+        page_id = find_page_by_title(headers, resolved_db_id, title_prop, r["title"])
         if page_id:
             notion_request("PATCH", f"/pages/{page_id}", headers, {"properties": props})
             updated += 1
         else:
-            notion_request("POST", "/pages", headers, {"parent": {"database_id": db_id}, "properties": props})
+            notion_request("POST", "/pages", headers, {"parent": {"database_id": resolved_db_id}, "properties": props})
             created += 1
     print(f"Notion 품목 DB 적재 완료: 신규 {created}건, 갱신 {updated}건")
 
@@ -221,6 +328,93 @@ def _line_to_notion_rich_text(line: str) -> list:
     return rich or [{"type": "text", "text": {"content": ""}}]
 
 
+def upload_image_to_notion(headers: dict, file_path: str) -> str:
+    """Upload a local PNG image to Notion via File Upload API and return its file_upload ID."""
+    created = notion_request("POST", "/file_uploads", headers, {"mode": "single_part"})
+    upload_id = created["id"]
+
+    upload_headers = {
+        "Authorization": headers["Authorization"],
+        "Notion-Version": headers["Notion-Version"],
+    }
+    with open(file_path, "rb") as f:
+        resp = requests.post(
+            f"{NOTION_API_BASE}/file_uploads/{upload_id}/send",
+            headers=upload_headers,
+            files={"file": (os.path.basename(file_path), f, "image/png")},
+            timeout=60,
+        )
+    if not resp.ok:
+        raise RuntimeError(f"Notion File Upload error ({resp.status_code} {os.path.basename(file_path)}): {resp.text}")
+    time.sleep(0.35)
+    return upload_id
+
+
+def build_chart_blocks(headers: dict, out_dir: str) -> tuple[list, int]:
+    """Upload rendered chart PNGs in out_dir and build Notion section heading + image blocks."""
+    known_names = set()
+    active_sections = []
+    for section_title, items in CHART_SECTIONS:
+        found = []
+        for fname, caption in items:
+            known_names.add(fname)
+            fpath = os.path.join(out_dir, fname)
+            if os.path.exists(fpath):
+                found.append((fpath, caption))
+        if found:
+            active_sections.append((section_title, found))
+
+    if os.path.isdir(out_dir):
+        extra = [
+            (os.path.join(out_dir, fname), os.path.splitext(fname)[0])
+            for fname in sorted(os.listdir(out_dir))
+            if fname.startswith("chart_") and fname.endswith(".png") and fname not in known_names
+        ]
+        if extra:
+            active_sections.append(("5. 기타 차트", extra))
+
+    total_imgs = sum(len(items) for _, items in active_sections)
+    if total_imgs == 0:
+        return [], 0
+
+    blocks = [
+        {"object": "block", "type": "divider", "divider": {}},
+        {
+            "object": "block",
+            "type": "heading_2",
+            "heading_2": {
+                "rich_text": [{"type": "text", "text": {"content": f"📊 주요 섹터 차트 (총 {total_imgs}장)"}}]
+            },
+        },
+    ]
+
+    uploaded_count = 0
+    for section_title, items in active_sections:
+        blocks.append(
+            {
+                "object": "block",
+                "type": "heading_3",
+                "heading_3": {"rich_text": [{"type": "text", "text": {"content": section_title}}]},
+            }
+        )
+        for fpath, caption in items:
+            upload_id = upload_image_to_notion(headers, fpath)
+            uploaded_count += 1
+            blocks.append(
+                {
+                    "object": "block",
+                    "type": "image",
+                    "image": {
+                        "type": "file_upload",
+                        "file_upload": {"id": upload_id},
+                        "caption": [{"type": "text", "text": {"content": caption}}],
+                    },
+                }
+            )
+
+    return blocks, uploaded_count
+
+
 def sync_report_to_notion(headers: dict, report_db_id: str, summary_path: str, meta_path: str):
     if not os.path.exists(summary_path) or not os.path.exists(meta_path):
         print("요약 파일이 없어 Notion 리포트 페이지 적재를 건너뜁니다.")
@@ -231,7 +425,9 @@ def sync_report_to_notion(headers: dict, report_db_id: str, summary_path: str, m
     with open(meta_path, encoding="utf-8") as f:
         meta = json.load(f)
 
-    title_prop = ensure_db_schema(headers, report_db_id, REPORT_DB_SCHEMA)
+    resolved_db_id, title_prop = resolve_or_create_database(
+        headers, report_db_id, "관세청 수출입 리포트 아카이브", REPORT_DB_SCHEMA
+    )
     title_val = (
         f"[관세청 트래킹] 잠정 {meta['latest_tent_ym']}({meta['latest_tent_period']})"
         f" · 월간 {meta['latest_month_ym']} | {meta.get('brand', BRAND_TAG)}"
@@ -252,30 +448,41 @@ def sync_report_to_notion(headers: dict, report_db_id: str, summary_path: str, m
         for line in summary_text.splitlines()
         if line.strip()
     ]
+    chart_blocks, img_count = build_chart_blocks(headers, OUT_DIR)
+    blocks.extend(chart_blocks)
 
-    page_id = find_page_by_title(headers, report_db_id, title_prop, title_val)
+    page_id = find_page_by_title(headers, resolved_db_id, title_prop, title_val)
     if page_id:
         notion_request("PATCH", f"/pages/{page_id}", headers, {"properties": props})
-        existing = notion_request("GET", f"/blocks/{page_id}/children?page_size=100", headers)
-        for blk in existing.get("results", []):
-            notion_request("DELETE", f"/blocks/{blk['id']}", headers)
+        cursor = None
+        while True:
+            q = f"/blocks/{page_id}/children?page_size=100" + (f"&start_cursor={cursor}" if cursor else "")
+            existing = notion_request("GET", q, headers)
+            for blk in existing.get("results", []):
+                notion_request("DELETE", f"/blocks/{blk['id']}", headers)
+            if not existing.get("has_more"):
+                break
+            cursor = existing.get("next_cursor")
         for i in range(0, len(blocks), 100):
             notion_request("PATCH", f"/blocks/{page_id}/children", headers, {"children": blocks[i : i + 100]})
-        print(f"Notion 요약 리포트 갱신 완료: {title_val}")
+        print(f"Notion 요약 리포트 갱신 완료: {title_val} (차트 이미지 {img_count}장 첨부)")
     else:
-        notion_request(
+        created = notion_request(
             "POST",
             "/pages",
             headers,
-            {"parent": {"database_id": report_db_id}, "properties": props, "children": blocks[:100]},
+            {"parent": {"database_id": resolved_db_id}, "properties": props, "children": blocks[:100]},
         )
-        print(f"Notion 요약 리포트 생성 완료: {title_val}")
+        for i in range(100, len(blocks), 100):
+            notion_request("PATCH", f"/blocks/{created['id']}/children", headers, {"children": blocks[i : i + 100]})
+        print(f"Notion 요약 리포트 생성 완료: {title_val} (차트 이미지 {img_count}장 첨부)")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Sync customs trade DB and summary report to Notion")
     parser.add_argument("--dry-run", action="store_true", help="Build rows locally and preview without calling Notion API")
     parser.add_argument("--months", type=int, default=1, help="Number of latest MONTH periods to sync (default: 1)")
+    parser.add_argument("--report-only", action="store_true", help="Sync only the summary report archive page")
     args = parser.parse_args()
 
     df = pd.read_csv(DB_PATH)
@@ -289,18 +496,19 @@ if __name__ == "__main__":
         raise SystemExit(0)
 
     api_key = os.environ.get("NOTION_API_KEY", "").strip()
-    item_db_id = os.environ.get("NOTION_DATABASE_ID", "").strip()
-    report_db_id = os.environ.get("NOTION_REPORT_DB_ID", "").strip()
+    item_db_id = normalize_notion_id(os.environ.get("NOTION_DATABASE_ID", ""))
+    report_db_id = normalize_notion_id(os.environ.get("NOTION_REPORT_DB_ID", ""))
 
     if not api_key:
         print("NOTION_API_KEY 미설정 — Notion 적재를 생략합니다.")
         raise SystemExit(0)
 
     hdrs = notion_headers(api_key)
-    if item_db_id:
-        sync_items_to_notion(hdrs, item_db_id, rows)
-    else:
-        print("NOTION_DATABASE_ID 미설정 — 품목 DB 적재를 생략합니다.")
+    if not args.report_only:
+        if item_db_id:
+            sync_items_to_notion(hdrs, item_db_id, rows)
+        else:
+            print("NOTION_DATABASE_ID 미설정 — 품목 DB 적재를 생략합니다.")
 
     if report_db_id:
         sync_report_to_notion(

@@ -29,7 +29,9 @@ jobs:
           pip install -r requirements.txt
 
       - name: Collect Customs Data & Update DB
-        run: python collect_trade.py
+        run: |
+          python collect_trade.py
+          python import_manual_tentative.py
 
       - name: Generate Charts, Excel Data Book & Send Telegram Report
         env:

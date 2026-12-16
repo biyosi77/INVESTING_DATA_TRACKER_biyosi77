@@ -1,3 +1,4 @@
+import calendar
 import html
 import json
 import os
@@ -19,6 +20,7 @@ load_dotenv(encoding="utf-8-sig")
 
 DB_PATH = "data/trade_db.csv"
 COUNTRY_DB_PATH = "data/trade_country_db.csv"
+MANUAL_TENT_PATH = "data/manual_tentative.csv"
 DATABOOK_PATH = "data/trade_databook.xlsx"
 OUT_DIR = "output"
 TELEGRAM_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
@@ -629,11 +631,12 @@ def _write_excel_sheet(wb: Workbook, sheet_name: str, table: pd.DataFrame):
     for col_idx, col_name in enumerate(cols, start=1):
         col_letter = ws.cell(row=1, column=col_idx).column_letter
         is_pct = "(%)" in col_name
-        is_text = col_name in ("기준월", "구간(10D/20D)")
+        is_text = col_name in ("기준월", "구간(10D/20D)", "품목코드", "품목명", "출처", "비고")
         for r_idx in range(2, len(table) + 2):
             c = ws.cell(row=r_idx, column=col_idx)
             if is_text:
-                c.alignment = center_align
+                if col_name in ("기준월", "구간(10D/20D)"):
+                    c.alignment = center_align
             elif is_pct:
                 c.number_format = "0.0"
             else:
@@ -751,7 +754,7 @@ def export_databook_excel(df: pd.DataFrame, cdf: pd.DataFrame, out_path: str):
         sub_data[f"{label}_단가($/kg)"] = col_prc(key).values
     df_substrate = pd.DataFrame(sub_data)
 
-    t_df = df[df["period_type"].isin(["10D", "20D"])].copy()
+    t_df = df[(df["period_type"].isin(["10D", "20D"])) & (df["group"] == "TENTATIVE")].copy()
     t_piv = (
         t_df.pivot_table(index=["base_ym", "period_type"], columns="item_key", values="amount_usd", aggfunc="sum")
         / 1_000_000.0
@@ -769,6 +772,51 @@ def export_databook_excel(df: pd.DataFrame, cdf: pd.DataFrame, out_path: str):
         "반도체제조용장비수입($mn)": t_piv.get("TENT_IMP_SEMI_EQ"),
     })
 
+    man_cols = ["기준월", "구간(10D/20D)", "품목코드", "품목명", "금액($mn)", "월환산추정($mn)", "중량(kg)", "단가($/kg)", "전월대비_단가MoM(%)", "출처", "비고"]
+    man_sub = df[(df["period_type"].isin(["10D", "20D"])) & (df["group"] != "TENTATIVE")].copy()
+    if man_sub.empty:
+        df_manual_tent = pd.DataFrame(columns=man_cols)
+    else:
+        man_sub["p_rank"] = man_sub["period_type"].map({"10D": 1, "20D": 2})
+        man_sub = man_sub.sort_values(["base_ym", "p_rank", "item_key"]).reset_index(drop=True)
+        meta_map = {}
+        if os.path.exists(MANUAL_TENT_PATH):
+            raw_man = pd.read_csv(MANUAL_TENT_PATH)
+            for _, mr in raw_man.iterrows():
+                meta_map[(str(mr["base_ym"]).strip(), str(mr["period_type"]).strip().upper(), str(mr["item_key"]).strip())] = (
+                    "" if pd.isna(mr.get("source")) else str(mr.get("source")),
+                    "" if pd.isna(mr.get("note")) else str(mr.get("note")),
+                )
+
+        man_rows = []
+        for _, mr in man_sub.iterrows():
+            ym = str(mr["base_ym"])
+            pt = str(mr["period_type"])
+            key = str(mr["item_key"])
+            y_i, m_i = map(int, ym.split("-"))
+            days_in_m = calendar.monthrange(y_i, m_i)[1]
+            scale = days_in_m / (10.0 if pt == "10D" else 20.0)
+            amt_mn = float(mr["amount_usd"]) / 1_000_000.0
+            prc = float(mr["unit_price_kg"])
+            prev_ym = shift_ym(ym, -1)
+            prev_prc = prc_piv.loc[prev_ym, key] if (prev_ym in prc_piv.index and key in prc_piv.columns) else float("nan")
+            prc_mom = ((prc / prev_prc) - 1.0) * 100.0 if (pd.notna(prev_prc) and prev_prc > 0 and prc > 0) else float("nan")
+            src_txt, note_txt = meta_map.get((ym, pt, key), ("증권사", ""))
+            man_rows.append({
+                "기준월": ym,
+                "구간(10D/20D)": pt,
+                "품목코드": key,
+                "품목명": str(mr["item_name"]),
+                "금액($mn)": round(amt_mn, 2),
+                "월환산추정($mn)": round(amt_mn * scale, 1),
+                "중량(kg)": round(float(mr["weight_kg"]), 2),
+                "단가($/kg)": round(prc, 2),
+                "전월대비_단가MoM(%)": round(prc_mom, 1) if pd.notna(prc_mom) else float("nan"),
+                "출처": src_txt,
+                "비고": note_txt,
+            })
+        df_manual_tent = pd.DataFrame(man_rows, columns=man_cols)
+
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     wb = Workbook()
     wb.properties.creator = "biyosi research"
@@ -781,6 +829,7 @@ def export_databook_excel(df: pd.DataFrame, cdf: pd.DataFrame, out_path: str):
         ("메모리_반도체", df_memory),
         ("기판_소재_IT부품", df_substrate),
         ("10D_20D_잠정치", df_tent),
+        ("10D_20D_세부잠정(수동)", df_manual_tent),
     ]:
         _write_excel_sheet(wb, name, tbl)
     wb.save(out_path)
@@ -880,14 +929,14 @@ if __name__ == "__main__":
     m_df = df[df["period_type"] == "MONTH"]
     latest_month_ym = str(m_df["base_ym"].max())
 
-    t_df = df[df["period_type"].isin(["10D", "20D"])].copy()
+    t_df = df[(df["period_type"].isin(["10D", "20D"])) & (df["group"] == "TENTATIVE")].copy()
     t_df["p_rank"] = t_df["period_type"].map({"10D": 1, "20D": 2})
     latest_t_row = t_df.sort_values(["base_ym", "p_rank"]).iloc[-1]
     latest_tent_ym = str(latest_t_row["base_ym"])
     latest_tent_period = str(latest_t_row["period_type"])
     tent_label = "1~10일 잠정" if latest_tent_period == "10D" else "1~20일 잠정"
 
-    tent_metrics = calc_metrics(df, latest_tent_ym, latest_tent_period)
+    tent_metrics = calc_metrics(t_df, latest_tent_ym, latest_tent_period)
     month_metrics = calc_metrics(df, latest_month_ym, "MONTH")
     ath_list = month_metrics[month_metrics["is_ath"]]["item_name"].tolist()
 
@@ -903,6 +952,37 @@ if __name__ == "__main__":
         lines.append(
             f"- *{r['item_name']}*: ${r['amt_mn']:,.1f}mn ({r['yoy_amt']:+.1f}% YoY, {r['mom_amt']:+.1f}% MoM)"
         )
+
+    man_df = df[(df["period_type"].isin(["10D", "20D"])) & (df["group"] != "TENTATIVE") & (df["base_ym"] > latest_month_ym)].copy()
+    if not man_df.empty:
+        man_df["p_rank"] = man_df["period_type"].map({"10D": 1, "20D": 2})
+        latest_man = man_df.sort_values(["base_ym", "p_rank"]).iloc[-1]
+        man_ym = str(latest_man["base_ym"])
+        man_pt = str(latest_man["period_type"])
+        man_sub = man_df[(man_df["base_ym"] == man_ym) & (man_df["period_type"] == man_pt)].copy()
+
+        y_m, m_m = map(int, man_ym.split("-"))
+        scale = calendar.monthrange(y_m, m_m)[1] / (10.0 if man_pt == "10D" else 20.0)
+        prev_m_ym = shift_ym(man_ym, -1)
+        prev_m_rows = m_df[m_df["base_ym"] == prev_m_ym].set_index("item_key")
+
+        order_map = {k: i for i, k in enumerate(["DRAM_EX_MOD", "DRAM_ALL", "MCP_HBM", "NAND", "SSD", "CCL", "PROBE_CARD", "PCB_RIGID", "FPCB", "MLCC", "TRF_UHV"])}
+        man_sub["ord"] = man_sub["item_key"].map(lambda x: order_map.get(x, 999))
+        man_sub = man_sub.sort_values(["ord", "item_key"])
+
+        lines.append(f"\n*[증권사 세부 잠정치 ({man_ym} {man_pt})]*")
+        for _, mr in man_sub.iterrows():
+            amt_mn = float(mr["amount_usd"]) / 1_000_000.0
+            run_mn = amt_mn * scale
+            prc = float(mr["unit_price_kg"])
+            prc_diff_txt = ""
+            if mr["item_key"] in prev_m_rows.index and prc > 0:
+                p_prev = float(prev_m_rows.loc[mr["item_key"], "unit_price_kg"])
+                if p_prev > 0:
+                    prc_diff_txt = f" (전월비 {((prc / p_prev) - 1.0) * 100.0:+.1f}%)"
+            lines.append(
+                f"- *{mr['item_name']}*: ${amt_mn:,.1f}mn (월환산 ${run_mn:,.0f}mn) | 단가 ${prc:,.1f}/kg{prc_diff_txt}"
+            )
 
     lines.append(f"\n🔥 *월간 ATH(2016~):* {', '.join(ath_list) if ath_list else '없음'}")
     lines.append(f"\n*[월간 핵심 반도체 & 기판/부품 수출 ({latest_month_ym})]*")
