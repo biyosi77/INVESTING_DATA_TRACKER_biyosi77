@@ -1,0 +1,59 @@
+name: Customs Trade Data Tracker
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    working-directory: export_data_tracker
+
+jobs:
+  track-and-report:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies & Korean font
+        run: |
+          sudo apt-get update && sudo apt-get install -y fonts-nanum
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Collect Customs Data & Update DB
+        run: python collect_trade.py
+
+      - name: Generate Charts, Excel Data Book & Send Telegram Report
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python report_and_viz.py
+
+      - name: Sync Latest Metrics & Report to Notion DB
+        env:
+          NOTION_API_KEY: ${{ secrets.NOTION_API_KEY }}
+          NOTION_DATABASE_ID: ${{ secrets.NOTION_DATABASE_ID }}
+          NOTION_REPORT_DB_ID: ${{ secrets.NOTION_REPORT_DB_ID }}
+        run: python notion_sync.py
+
+      - name: Commit and Push updated CSV & Excel DB
+        working-directory: .
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add export_data_tracker/data/
+          if git diff --staged --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "chore: update customs trade DB & databook ($(TZ=Asia/Seoul date +'%Y-%m-%d'))"
+            git pull --rebase origin main
+            git push
+          fi
