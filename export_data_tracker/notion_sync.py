@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 import pandas as pd
 import requests
 from dotenv import load_dotenv
-from report_and_viz import BRAND_TAG, COUNTRY_DB_PATH, DB_PATH, OUT_DIR, calc_metrics, shift_ym
+from report_and_viz import BRAND_TAG, COUNTRY_DB_PATH, DB_PATH, OUT_DIR, REGIONAL_DB_PATH, calc_metrics, shift_ym
 
 load_dotenv(encoding="utf-8-sig")
 
@@ -78,6 +78,28 @@ CHART_SECTIONS = [
         [
             ("chart_10_power_uhv.png", "10. 변압기 전체 / 초고압(10,000kVA초과)"),
             ("chart_11_power_med_dry.png", "11. 중대형 유입식 / 건식 대형 변압기"),
+        ],
+    ),
+    (
+        "5. 2차전지 수출입 (셀 · 양극재 · 원재료)",
+        [
+            ("chart_12_bat_cell_cathode.png", "12. 리튬이온전지 · EV/ESS · 양극재(NCM/NCA)"),
+            ("chart_13_bat_materials.png", "13. 수산화리튬 수입 · 동박 · 음극재"),
+        ],
+    ),
+    (
+        "6. K-뷰티 · 가정용 미용기기 · 에스테틱",
+        [
+            ("chart_14_cosmetics_global.png", "14. 화장품 전체 · 유럽 물류거점(NL/GB/PL) · 세부 품목"),
+            ("chart_15_beauty_dev_toxin.png", "15. 가정용 미용기기(에이피알) · 보툴리눔 톡신"),
+            ("chart_16_regional_beauty.png", "16. 지자체 톡신(춘천/화성/청주) · 강릉(파마리서치)"),
+        ],
+    ),
+    (
+        "7. AI 광통신 · 통신장비 & 지자체 프록시",
+        [
+            ("chart_17_optical_telecom.png", "17. 광케이블 · 광섬유 · 광전송 · 기지국 안테나"),
+            ("chart_18_regional_optical.png", "18. 지자체 프록시 (안산 RFM · 광주북구 오이 · 화성 광학검사)"),
         ],
     ),
 ]
@@ -160,8 +182,8 @@ def resolve_or_create_database(
     raise RuntimeError(f"Notion API error ({resp.status_code} /databases/{target_id}): {resp.text}")
 
 
-def build_item_rows(df: pd.DataFrame, cdf: pd.DataFrame, months_limit: int = 1) -> list:
-    """Build normalized item-level rows for Notion DB from trade_db.csv & trade_country_db.csv."""
+def build_item_rows(df: pd.DataFrame, cdf: pd.DataFrame, months_limit: int = 1, rdf: pd.DataFrame = None) -> list:
+    """Build normalized item-level rows for Notion DB from trade_db.csv, trade_country_db.csv & trade_regional_db.csv."""
     rows = []
     m_df = df[df["period_type"] == "MONTH"]
     target_months = sorted(m_df["base_ym"].unique())[-months_limit:]
@@ -263,6 +285,35 @@ def build_item_rows(df: pd.DataFrame, cdf: pd.DataFrame, months_limit: int = 1) 
                 "countries": "",
                 "updated_at": str(mr.get("updated_at", kst_today())),
             })
+
+    if rdf is not None and not rdf.empty:
+        r_m = rdf[rdf["period_type"] == "MONTH"].copy()
+        if "unit_price_kg" not in r_m.columns:
+            r_m["unit_price_kg"] = 0.0
+        target_reg_months = sorted(r_m["base_ym"].unique())[-months_limit:]
+        for ym in target_reg_months:
+            r_metrics = calc_metrics(r_m, ym, "MONTH")
+            r_meta_sub = r_m[r_m["base_ym"] == ym].set_index("item_key")
+            for _, r in r_metrics.iterrows():
+                key = r["item_key"]
+                meta = r_meta_sub.loc[key]
+                rows.append({
+                    "title": f"{ym} | MONTH | {r['item_name']}",
+                    "base_ym": ym,
+                    "period_type": "MONTH",
+                    "group": str(meta["group"]),
+                    "flow": str(meta["flow"]),
+                    "item_key": key,
+                    "item_name": str(r["item_name"]),
+                    "amt_mn": safe_round(r["amt_mn"], 2),
+                    "yoy_amt": safe_round(r["yoy_amt"], 1),
+                    "mom_amt": safe_round(r["mom_amt"], 1),
+                    "unit_price": 0.0,
+                    "mom_prc": 0.0,
+                    "is_ath": bool(r["is_ath"]),
+                    "countries": str(meta.get("region_label", "")),
+                    "updated_at": str(meta.get("updated_at", kst_today())),
+                })
 
     return rows
 
@@ -371,7 +422,7 @@ def build_chart_blocks(headers: dict, out_dir: str) -> tuple[list, int]:
             if fname.startswith("chart_") and fname.endswith(".png") and fname not in known_names
         ]
         if extra:
-            active_sections.append(("5. 기타 차트", extra))
+            active_sections.append(("8. 기타 차트", extra))
 
     total_imgs = sum(len(items) for _, items in active_sections)
     if total_imgs == 0:
@@ -487,7 +538,8 @@ if __name__ == "__main__":
 
     df = pd.read_csv(DB_PATH)
     cdf = pd.read_csv(COUNTRY_DB_PATH) if os.path.exists(COUNTRY_DB_PATH) else pd.DataFrame()
-    rows = build_item_rows(df, cdf, months_limit=max(1, args.months))
+    rdf = pd.read_csv(REGIONAL_DB_PATH) if os.path.exists(REGIONAL_DB_PATH) else pd.DataFrame()
+    rows = build_item_rows(df, cdf, months_limit=max(1, args.months), rdf=rdf)
 
     if args.dry_run:
         print(f"[DRY-RUN] Notion 적재 대상 행: 총 {len(rows)}건")

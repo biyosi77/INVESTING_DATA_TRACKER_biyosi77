@@ -20,6 +20,7 @@ load_dotenv(encoding="utf-8-sig")
 
 DB_PATH = "data/trade_db.csv"
 COUNTRY_DB_PATH = "data/trade_country_db.csv"
+REGIONAL_DB_PATH = "data/trade_regional_db.csv"
 MANUAL_TENT_PATH = "data/manual_tentative.csv"
 DATABOOK_PATH = "data/trade_databook.xlsx"
 OUT_DIR = "output"
@@ -66,7 +67,7 @@ def calc_metrics(df: pd.DataFrame, target_ym: str, period_type: str) -> pd.DataF
         if cur_row.empty:
             continue
         cur_amt = float(cur_row["amount_usd"].iloc[0])
-        cur_prc = float(cur_row["unit_price_kg"].iloc[0])
+        cur_prc = float(cur_row["unit_price_kg"].iloc[0]) if "unit_price_kg" in cur_row.columns else 0.0
         item_name = str(cur_row["item_name"].iloc[0])
 
         yoy_row = grp[grp["base_ym"] == yoy_ym]
@@ -84,12 +85,12 @@ def calc_metrics(df: pd.DataFrame, target_ym: str, period_type: str) -> pd.DataF
         )
         yoy_prc = (
             ((cur_prc / float(yoy_row["unit_price_kg"].iloc[0])) - 1.0) * 100.0
-            if (not yoy_row.empty and float(yoy_row["unit_price_kg"].iloc[0]) > 0 and cur_prc > 0)
+            if ("unit_price_kg" in grp.columns and not yoy_row.empty and float(yoy_row["unit_price_kg"].iloc[0]) > 0 and cur_prc > 0)
             else 0.0
         )
         mom_prc = (
             ((cur_prc / float(mom_row["unit_price_kg"].iloc[0])) - 1.0) * 100.0
-            if (not mom_row.empty and float(mom_row["unit_price_kg"].iloc[0]) > 0 and cur_prc > 0)
+            if ("unit_price_kg" in grp.columns and not mom_row.empty and float(mom_row["unit_price_kg"].iloc[0]) > 0 and cur_prc > 0)
             else 0.0
         )
         is_ath = cur_amt >= float(grp["amount_usd"].max()) and cur_amt > 0
@@ -177,6 +178,8 @@ def extract_monthly_series(m_df: pd.DataFrame, item_key: str, start_ym: str = "2
     if d.empty:
         return d
     d["amt_mn"] = d["amount_usd"] / 1_000_000.0
+    if "unit_price_kg" not in d.columns:
+        d["unit_price_kg"] = 0.0
     d["yoy"] = [
         ((r["amount_usd"] / prev) - 1.0) * 100.0 if (prev := amt_lookup.get(shift_ym(r["base_ym"], -12), 0.0)) > 0 else float("nan")
         for _, r in d.iterrows()
@@ -338,7 +341,7 @@ def _plot_country_stacked(ax, cdf: pd.DataFrame, item_key: str, country_specs: l
     format_monthly_ticks(ax, months)
 
 
-def _plot_multi_line(ax, m_df: pd.DataFrame, series_specs: list, title: str):
+def _plot_multi_line(ax, m_df: pd.DataFrame, series_specs: list, title: str, value_col: str = "amt_mn", is_price: bool = False):
     base_yms = []
     max_val = 0.0
     latest_vals = []
@@ -348,11 +351,11 @@ def _plot_multi_line(ax, m_df: pd.DataFrame, series_specs: list, title: str):
             continue
         if not base_yms:
             base_yms = d["base_ym"].tolist()
-        max_val = max(max_val, float(d["amt_mn"].max()))
-        latest_vals.append((label, float(d["amt_mn"].iloc[-1])))
+        max_val = max(max_val, float(d[value_col].max()))
+        latest_vals.append((label, float(d[value_col].iloc[-1])))
         ax.plot(
             range(len(d)),
-            d["amt_mn"],
+            d[value_col],
             color=color,
             marker="o",
             markerfacecolor="white",
@@ -367,16 +370,60 @@ def _plot_multi_line(ax, m_df: pd.DataFrame, series_specs: list, title: str):
     if latest_vals and base_yms:
         lead_label, lead_val = max(latest_vals, key=lambda item: item[1])
         ym_short = str(base_yms[-1])[2:].replace("-", ".")
-        badge = f"{ym_short}: {lead_label} {format_mn(lead_val)}"
+        val_txt = f"${lead_val:,.1f}/kg" if is_price else format_mn(lead_val)
+        badge = f"{ym_short}: {lead_label} {val_txt}"
     set_panel_titles(ax, title, badge)
 
     if max_val > 0:
         ax.set_ylim(0, max_val * 1.24)
-    ax.yaxis.set_major_formatter(FuncFormatter(lambda x, _: f"{x:,.0f}"))
+    ax.yaxis.set_major_formatter(FuncFormatter(lambda x, _: f"{x:,.1f}" if (is_price and max_val < 50) else f"{x:,.0f}"))
     ax.grid(axis="y", linestyle=":", alpha=0.5)
     ax.legend(frameon=False, fontsize=8.5, loc="upper left", ncol=len(series_specs))
     style_spines(ax, hide_right=True)
     format_monthly_ticks(ax, base_yms)
+
+
+def _plot_unit_price_single(ax, m_df: pd.DataFrame, item_key: str, title: str):
+    d = extract_monthly_series(m_df, item_key, start_ym="2023-01")
+    if d.empty:
+        return
+    base_yms = d["base_ym"].tolist()
+    ym_short = str(base_yms[-1])[2:].replace("-", ".")
+    last_prc = float(d["unit_price_kg"].iloc[-1])
+    ax.plot(
+        range(len(d)),
+        d["unit_price_kg"],
+        color=THEME_LINE_MAIN,
+        marker="o",
+        markerfacecolor="white",
+        markeredgecolor=THEME_LINE_MAIN,
+        markeredgewidth=1.3,
+        markersize=4.2,
+        linewidth=1.7,
+    )
+    set_panel_titles(ax, title, f"{ym_short}: ${last_prc:,.1f}/kg")
+    ax.margins(y=0.16)
+    ax.grid(axis="y", linestyle=":", alpha=0.5)
+    ax.yaxis.set_major_formatter(FuncFormatter(lambda x, _: f"{x:,.1f}" if last_prc < 50 else f"{x:,.0f}"))
+    style_spines(ax, hide_right=True)
+    annotate_latest_point(ax, len(d) - 1, last_prc, f"${last_prc:,.1f}")
+    format_monthly_ticks(ax, base_yms)
+
+
+def _plot_country_amt_lines(ax, cdf: pd.DataFrame, item_key: str, country_specs: list, title: str):
+    if cdf.empty:
+        return
+    sub = cdf[(cdf["item_key"] == item_key) & (cdf["base_ym"] >= "2023-01")].copy()
+    if sub.empty:
+        return
+    synth_df = pd.DataFrame({
+        "base_ym": sub["base_ym"].values,
+        "period_type": "MONTH",
+        "item_key": sub["country"].values,
+        "amount_usd": sub["amount_usd"].values,
+        "unit_price_kg": 0.0,
+    })
+    _plot_multi_line(ax, synth_df, country_specs, title)
 
 
 def _plot_litho_panel(ax_l, m_df: pd.DataFrame, cdf: pd.DataFrame, target_ym: str):
@@ -610,6 +657,197 @@ def plot_power_transformer_cards(
     plt.close(fig2)
 
 
+def plot_battery_cards(df: pd.DataFrame, target_ym: str, out_cell_path: str, out_mat_path: str):
+    m_df = df[df["period_type"] == "MONTH"].copy()
+    ym_title = target_ym.replace("-", ".")
+
+    # Card 1: Li-ion Cells & Cathodes 2x2
+    fig1, ax1 = plt.subplots(2, 2, figsize=CARD_FIGSIZE)
+    d_li = extract_monthly_series(m_df, "BAT_LIION", start_ym="2023-01")
+    if not d_li.empty:
+        plot_bar_with_yoy(ax1[0, 0], d_li, target_ym, "리튬이온전지 전체 수출 ($mn, YoY)")
+        format_monthly_ticks(ax1[0, 0], d_li["base_ym"].tolist())
+    _plot_multi_line(
+        ax1[0, 1], m_df,
+        [("BAT_EV", "전기차용(EV)", THEME_PALETTE[0]), ("BAT_ESS", "ESS용", THEME_PALETTE[2])],
+        "EV · ESS 배터리 세부 수출 ($mn)",
+    )
+    d_cat = extract_monthly_series(m_df, "BAT_CATHODE", start_ym="2023-01")
+    if not d_cat.empty:
+        plot_bar_with_yoy(ax1[1, 0], d_cat, target_ym, "양극재 전체(NCM+NCA) 수출 ($mn, YoY)")
+        format_monthly_ticks(ax1[1, 0], d_cat["base_ym"].tolist())
+    _plot_multi_line(
+        ax1[1, 1], m_df,
+        [("BAT_NCM", "NCM", THEME_PALETTE[0]), ("BAT_NCA", "NCA", THEME_PALETTE[1])],
+        "양극재 NCM · NCA 단가 ($/kg)", value_col="unit_price_kg", is_price=True,
+    )
+    fig1.suptitle(f"2차전지 ① 배터리 셀 · 양극재 수출 & 단가 ({ym_title})", fontsize=13.5, fontweight="bold", y=0.982)
+    add_brand_footer(fig1)
+    plt.tight_layout(rect=CARD_RECT)
+    plt.savefig(out_cell_path, dpi=180)
+    plt.close(fig1)
+
+    # Card 2: Materials (LiOH, Copper Foil, Anode) 2x2
+    fig2, ax2 = plt.subplots(2, 2, figsize=CARD_FIGSIZE)
+    d_li_imp = extract_monthly_series(m_df, "BAT_IMP_LIOH", start_ym="2023-01")
+    if not d_li_imp.empty:
+        plot_bar_with_yoy(ax2[0, 0], d_li_imp, target_ym, "수산화리튬 수입 ($mn, YoY)")
+        format_monthly_ticks(ax2[0, 0], d_li_imp["base_ym"].tolist())
+    _plot_unit_price_single(ax2[0, 1], m_df, "BAT_IMP_LIOH", "수산화리튬 수입단가 ($/kg)")
+    d_foil = extract_monthly_series(m_df, "BAT_COPPER_FOIL", start_ym="2023-01")
+    if not d_foil.empty:
+        plot_bar_with_yoy(ax2[1, 0], d_foil, target_ym, "전지박(동박) 수출 ($mn, YoY)")
+        format_monthly_ticks(ax2[1, 0], d_foil["base_ym"].tolist())
+    _plot_multi_line(
+        ax2[1, 1], m_df,
+        [("BAT_IMP_ANODE", "인조흑연(음극재)", THEME_PALETTE[1]), ("BAT_IMP_NGRAPH", "천연흑연", THEME_PALETTE[3])],
+        "음극재 · 천연흑연 수입 ($mn)",
+    )
+    fig2.suptitle(f"2차전지 ② 수산화리튬 · 동박 · 음극재 수출입 ({ym_title})", fontsize=13.5, fontweight="bold", y=0.982)
+    add_brand_footer(fig2)
+    plt.tight_layout(rect=CARD_RECT)
+    plt.savefig(out_mat_path, dpi=180)
+    plt.close(fig2)
+
+
+def plot_beauty_cards(
+    df: pd.DataFrame, cdf: pd.DataFrame, rdf: pd.DataFrame, target_ym: str, reg_target_ym: str,
+    out_cos_path: str, out_dev_path: str, out_reg_path: str,
+):
+    m_df = df[df["period_type"] == "MONTH"].copy()
+    ym_title = target_ym.replace("-", ".")
+
+    # Card 1: Cosmetics Global & EU Logistics Hubs 2x2
+    fig1, ax1 = plt.subplots(2, 2, figsize=CARD_FIGSIZE)
+    d_cos = extract_monthly_series(m_df, "COSMETICS", start_ym="2023-01")
+    if not d_cos.empty:
+        months_c = d_cos["base_ym"].tolist()
+        plot_bar_with_yoy(ax1[0, 0], d_cos, target_ym, "화장품 전체(3304) 수출 ($mn, YoY)")
+        format_monthly_ticks(ax1[0, 0], months_c)
+        _plot_country_stacked(
+            ax1[0, 1], cdf, "COSMETICS",
+            [("US", "미국", THEME_PALETTE[0]), ("CN", "중국", THEME_PALETTE[1]), ("JP", "일본", THEME_PALETTE[2]), ("NL", "네덜란드", THEME_PALETTE[3]), ("GB", "영국", THEME_PALETTE[4])],
+            months_c, "화장품 주요국 비중 (%)",
+        )
+    _plot_country_amt_lines(
+        ax1[1, 0], cdf, "COSMETICS",
+        [("NL", "네덜란드", THEME_PALETTE[0]), ("GB", "영국", THEME_PALETTE[1]), ("PL", "폴란드", THEME_PALETTE[3])],
+        "유럽 물류거점 수출 (에이피알·실리콘투, $mn)",
+    )
+    _plot_multi_line(
+        ax1[1, 1], m_df,
+        [("COS_BASIC", "기초", THEME_PALETTE[0]), ("COS_SUN_ETC", "선케어·기타", THEME_PALETTE[2]), ("COS_COLOR", "색조", THEME_PALETTE[3]), ("COS_MASK", "마스크팩", THEME_PALETTE[4])],
+        "화장품 세부 품목 수출 ($mn)",
+    )
+    fig1.suptitle(f"K-뷰티 ① 화장품 전체 · 유럽거점 · 세부 카테고리 ({ym_title})", fontsize=13.5, fontweight="bold", y=0.982)
+    add_brand_footer(fig1)
+    plt.tight_layout(rect=CARD_RECT)
+    plt.savefig(out_cos_path, dpi=180)
+    plt.close(fig1)
+
+    # Card 2: Home Beauty Device (APR) & Toxin 2x2
+    fig2, ax2 = plt.subplots(2, 2, figsize=CARD_FIGSIZE)
+    d_dev = extract_monthly_series(m_df, "BEAUTY_DEV", start_ym="2023-01")
+    if not d_dev.empty:
+        plot_bar_with_yoy(ax2[0, 0], d_dev, target_ym, "가정용 미용기기(에이피알) ($mn, YoY)")
+        format_monthly_ticks(ax2[0, 0], d_dev["base_ym"].tolist())
+    _plot_unit_price_single(ax2[0, 1], m_df, "BEAUTY_DEV", "가정용 미용기기 단가 ($/kg)")
+    d_tox = extract_monthly_series(m_df, "TOXIN", start_ym="2023-01")
+    if not d_tox.empty:
+        months_t = d_tox["base_ym"].tolist()
+        plot_bar_with_yoy(ax2[1, 0], d_tox, target_ym, "보툴리눔 톡신(3002) 수출 ($mn, YoY)")
+        format_monthly_ticks(ax2[1, 0], months_t)
+        _plot_country_stacked(
+            ax2[1, 1], cdf, "TOXIN",
+            [("CN", "중국", THEME_PALETTE[0]), ("BR", "브라질", THEME_PALETTE[1]), ("US", "미국", THEME_PALETTE[2]), ("TH", "태국", THEME_PALETTE[3])],
+            months_t, "보툴리눔 톡신 주요국 비중 (%)",
+        )
+    fig2.suptitle(f"K-뷰티 ② 가정용 미용기기(에이피알) · 보툴리눔 톡신 ({ym_title})", fontsize=13.5, fontweight="bold", y=0.982)
+    add_brand_footer(fig2)
+    plt.tight_layout(rect=CARD_RECT)
+    plt.savefig(out_dev_path, dpi=180)
+    plt.close(fig2)
+
+    # Card 3: Municipal Regional Aesthetic Proxies 2x2
+    if rdf.empty:
+        return
+    r_m = rdf[rdf["period_type"] == "MONTH"].copy()
+    r_ym_title = reg_target_ym.replace("-", ".")
+    fig3, ax3 = plt.subplots(2, 2, figsize=CARD_FIGSIZE)
+    panels = [
+        (ax3[0, 0], "REG_CHUNCHEON_TOXIN", "춘천 톡신(휴젤) ($mn, YoY)"),
+        (ax3[0, 1], "REG_HWASEONG_TOXIN", "화성 톡신(대웅제약) ($mn, YoY)"),
+        (ax3[1, 0], "REG_CHEONGJU_TOXIN", "청주 톡신(메디톡스 등) ($mn, YoY)"),
+        (ax3[1, 1], "REG_GANGNEUNG_COS", "강릉 필러·화장품(파마리서치) ($mn, YoY)"),
+    ]
+    for ax, key, title in panels:
+        d_r = extract_monthly_series(r_m, key, start_ym="2023-01")
+        if not d_r.empty:
+            plot_bar_with_yoy(ax, d_r, reg_target_ym, title)
+            format_monthly_ticks(ax, d_r["base_ym"].tolist())
+    fig3.suptitle(f"K-뷰티 ③ 지자체별 톡신 · 파마리서치 수출 프록시 ({r_ym_title})", fontsize=13.5, fontweight="bold", y=0.982)
+    add_brand_footer(fig3)
+    plt.tight_layout(rect=CARD_RECT)
+    plt.savefig(out_reg_path, dpi=180)
+    plt.close(fig3)
+
+
+def plot_optical_cards(df: pd.DataFrame, rdf: pd.DataFrame, target_ym: str, reg_target_ym: str, out_opt_path: str, out_reg_path: str):
+    m_df = df[df["period_type"] == "MONTH"].copy()
+    ym_title = target_ym.replace("-", ".")
+
+    # Card 1: AI Optical & Telecom Equipment 2x2
+    fig1, ax1 = plt.subplots(2, 2, figsize=CARD_FIGSIZE)
+    d_cab = extract_monthly_series(m_df, "OPT_CABLE", start_ym="2023-01")
+    if not d_cab.empty:
+        plot_bar_with_yoy(ax1[0, 0], d_cab, target_ym, "광케이블(854470) 수출 ($mn, YoY)")
+        format_monthly_ticks(ax1[0, 0], d_cab["base_ym"].tolist())
+    _plot_multi_line(
+        ax1[0, 1], m_df,
+        [("OPT_FIBER", "광섬유(900110)", THEME_PALETTE[0]), ("OPT_CONN", "광커넥터(853670)", THEME_PALETTE[3])],
+        "광섬유 원선 · 광커넥터 수출 ($mn)",
+    )
+    d_tr = extract_monthly_series(m_df, "TEL_TRANS", start_ym="2023-01")
+    if not d_tr.empty:
+        plot_bar_with_yoy(ax1[1, 0], d_tr, target_ym, "광전송·통신변환기기(851762) ($mn, YoY)")
+        format_monthly_ticks(ax1[1, 0], d_tr["base_ym"].tolist())
+    d_ant = extract_monthly_series(m_df, "TEL_ANTENNA", start_ym="2023-01")
+    if not d_ant.empty:
+        plot_bar_with_yoy(ax1[1, 1], d_ant, target_ym, "기지국 안테나(851771) 수출 ($mn, YoY)")
+        format_monthly_ticks(ax1[1, 1], d_ant["base_ym"].tolist())
+    fig1.suptitle(f"AI 광통신 · 통신장비 ① 광케이블 · 광전송 · 안테나 ({ym_title})", fontsize=13.5, fontweight="bold", y=0.982)
+    add_brand_footer(fig1)
+    plt.tight_layout(rect=CARD_RECT)
+    plt.savefig(out_opt_path, dpi=180)
+    plt.close(fig1)
+
+    # Card 2: Municipal Optical Individual Stock Proxies 2x2
+    if rdf.empty:
+        return
+    r_m = rdf[rdf["period_type"] == "MONTH"].copy()
+    r_ym_title = reg_target_ym.replace("-", ".")
+    fig2, ax2 = plt.subplots(2, 2, figsize=CARD_FIGSIZE)
+    for ax, key, title in [
+        (ax2[0, 0], "REG_ANSAN_RFM", "안산 통신부품(RF머트리얼즈) ($mn, YoY)"),
+        (ax2[0, 1], "REG_GWANGJU_OE", "광주북구 광트랜시버(오이솔루션) ($mn, YoY)"),
+        (ax2[1, 0], "REG_HWASEONG_ADS", "화성 광학검사정렬(에이디에스테크 등) ($mn, YoY)"),
+    ]:
+        d_r = extract_monthly_series(r_m, key, start_ym="2023-01")
+        if not d_r.empty:
+            plot_bar_with_yoy(ax, d_r, reg_target_ym, title)
+            format_monthly_ticks(ax, d_r["base_ym"].tolist())
+    _plot_multi_line(
+        ax2[1, 1], r_m,
+        [("REG_ANSAN_RFM", "안산(RFM)", THEME_PALETTE[0]), ("REG_GWANGJU_OE", "광주북구(오이)", THEME_PALETTE[1]), ("REG_HWASEONG_ADS", "화성(광학검사)", THEME_PALETTE[3])],
+        "광통신 지자체 프록시 3사 비교 ($mn)",
+    )
+    fig2.suptitle(f"AI 광통신 · 통신장비 ② 지자체 개별주 프록시 ({r_ym_title})", fontsize=13.5, fontweight="bold", y=0.982)
+    add_brand_footer(fig2)
+    plt.tight_layout(rect=CARD_RECT)
+    plt.savefig(out_reg_path, dpi=180)
+    plt.close(fig2)
+
+
 def _write_excel_sheet(wb: Workbook, sheet_name: str, table: pd.DataFrame):
     ws = wb.create_sheet(title=sheet_name)
     header_fill = PatternFill(start_color="004C6D", end_color="004C6D", fill_type="solid")
@@ -648,7 +886,7 @@ def _write_excel_sheet(wb: Workbook, sheet_name: str, table: pd.DataFrame):
     ws.freeze_panes = "A2"
 
 
-def export_databook_excel(df: pd.DataFrame, cdf: pd.DataFrame, out_path: str):
+def export_databook_excel(df: pd.DataFrame, cdf: pd.DataFrame, out_path: str, rdf: pd.DataFrame = None):
     """Export wide-format 10-year historical Excel Data Book with sector tabs."""
     m_df = df[df["period_type"] == "MONTH"].copy()
     months = sorted(m_df["base_ym"].unique())
@@ -661,18 +899,20 @@ def export_databook_excel(df: pd.DataFrame, cdf: pd.DataFrame, out_path: str):
     def col_prc(key: str) -> pd.Series:
         return prc_piv[key] if key in prc_piv.columns else pd.Series(float("nan"), index=months)
 
-    def col_yoy(key: str) -> pd.Series:
-        s = col_amt(key)
+    def _yoy_from_series(s: pd.Series, idx_list: list) -> pd.Series:
         lookup = s.to_dict()
         return pd.Series(
             [
                 ((lookup[ym] / prev) - 1.0) * 100.0
                 if (pd.notna(lookup.get(ym)) and pd.notna(prev := lookup.get(shift_ym(ym, -12))) and prev > 0)
                 else float("nan")
-                for ym in months
+                for ym in idx_list
             ],
-            index=months,
+            index=idx_list,
         )
+
+    def col_yoy(key: str) -> pd.Series:
+        return _yoy_from_series(col_amt(key), months)
 
     def col_share(item_key: str, country: str) -> pd.Series:
         if cdf.empty:
@@ -817,6 +1057,97 @@ def export_databook_excel(df: pd.DataFrame, cdf: pd.DataFrame, out_path: str):
             })
         df_manual_tent = pd.DataFrame(man_rows, columns=man_cols)
 
+    df_battery = pd.DataFrame({
+        "기준월": months,
+        "리튬이온전체($mn)": col_amt("BAT_LIION").values,
+        "리튬이온_YoY(%)": col_yoy("BAT_LIION").values,
+        "EV용배터리($mn)": col_amt("BAT_EV").values,
+        "ESS용배터리($mn)": col_amt("BAT_ESS").values,
+        "양극재전체($mn)": col_amt("BAT_CATHODE").values,
+        "양극재_YoY(%)": col_yoy("BAT_CATHODE").values,
+        "NCM양극재($mn)": col_amt("BAT_NCM").values,
+        "NCM_단가($/kg)": col_prc("BAT_NCM").values,
+        "NCA양극재($mn)": col_amt("BAT_NCA").values,
+        "NCA_단가($/kg)": col_prc("BAT_NCA").values,
+        "동박($mn)": col_amt("BAT_COPPER_FOIL").values,
+        "수산화리튬수입($mn)": col_amt("BAT_IMP_LIOH").values,
+        "수산화리튬_단가($/kg)": col_prc("BAT_IMP_LIOH").values,
+        "인조흑연음극재수입($mn)": col_amt("BAT_IMP_ANODE").values,
+        "천연흑연수입($mn)": col_amt("BAT_IMP_NGRAPH").values,
+    })
+
+    df_beauty = pd.DataFrame({
+        "기준월": months,
+        "화장품전체($mn)": col_amt("COSMETICS").values,
+        "화장품_YoY(%)": col_yoy("COSMETICS").values,
+        "기초화장품($mn)": col_amt("COS_BASIC").values,
+        "색조화장품($mn)": col_amt("COS_COLOR").values,
+        "선케어기타($mn)": col_amt("COS_SUN_ETC").values,
+        "마스크팩($mn)": col_amt("COS_MASK").values,
+        "헤어케어($mn)": col_amt("COS_HAIR").values,
+        "바디워시($mn)": col_amt("COS_BODY").values,
+        "미국비중(%)": col_share("COSMETICS", "US").values,
+        "중국비중(%)": col_share("COSMETICS", "CN").values,
+        "일본비중(%)": col_share("COSMETICS", "JP").values,
+        "네덜란드비중(%)": col_share("COSMETICS", "NL").values,
+        "영국비중(%)": col_share("COSMETICS", "GB").values,
+        "폴란드비중(%)": col_share("COSMETICS", "PL").values,
+        "가정용미용기기($mn)": col_amt("BEAUTY_DEV").values,
+        "미용기기_단가($/kg)": col_prc("BEAUTY_DEV").values,
+        "보툴리눔톡신($mn)": col_amt("TOXIN").values,
+        "톡신_CN비중(%)": col_share("TOXIN", "CN").values,
+        "톡신_BR비중(%)": col_share("TOXIN", "BR").values,
+        "톡신_US비중(%)": col_share("TOXIN", "US").values,
+    })
+
+    df_optical = pd.DataFrame({
+        "기준월": months,
+        "광케이블($mn)": col_amt("OPT_CABLE").values,
+        "광케이블_YoY(%)": col_yoy("OPT_CABLE").values,
+        "광케이블_US비중(%)": col_share("OPT_CABLE", "US").values,
+        "광섬유원선($mn)": col_amt("OPT_FIBER").values,
+        "광커넥터($mn)": col_amt("OPT_CONN").values,
+        "광전송기기($mn)": col_amt("TEL_TRANS").values,
+        "광전송_US비중(%)": col_share("TEL_TRANS", "US").values,
+        "기지국안테나($mn)": col_amt("TEL_ANTENNA").values,
+        "안테나_단가($/kg)": col_prc("TEL_ANTENNA").values,
+        "안테나_US비중(%)": col_share("TEL_ANTENNA", "US").values,
+        "이동통신기지국($mn)": col_amt("TEL_BASE").values,
+        "기지국_US비중(%)": col_share("TEL_BASE", "US").values,
+    })
+
+    reg_cols = [
+        "기준월", "춘천_톡신(휴젤)($mn)", "춘천_YoY(%)", "화성_톡신(대웅제약)($mn)",
+        "청주_톡신(메디톡스)($mn)", "강릉_필러화장품(파마리서치)($mn)", "강릉_YoY(%)",
+        "안산_통신부품(RFM)($mn)", "안산_YoY(%)", "광주북구_광트랜시버(오이)($mn)", "광주_YoY(%)",
+        "화성_광학검사(ADS등)($mn)", "화성광학_YoY(%)",
+    ]
+    if rdf is not None and not rdf.empty:
+        r_m = rdf[rdf["period_type"] == "MONTH"].copy()
+        r_months = sorted(r_m["base_ym"].unique())
+        r_piv = (r_m.pivot_table(index="base_ym", columns="item_key", values="amount_usd", aggfunc="sum") / 1_000_000.0).reindex(r_months)
+
+        def r_col(k: str) -> pd.Series:
+            return r_piv[k] if k in r_piv.columns else pd.Series(float("nan"), index=r_months)
+
+        df_regional = pd.DataFrame({
+            "기준월": r_months,
+            "춘천_톡신(휴젤)($mn)": r_col("REG_CHUNCHEON_TOXIN").values,
+            "춘천_YoY(%)": _yoy_from_series(r_col("REG_CHUNCHEON_TOXIN"), r_months).values,
+            "화성_톡신(대웅제약)($mn)": r_col("REG_HWASEONG_TOXIN").values,
+            "청주_톡신(메디톡스)($mn)": r_col("REG_CHEONGJU_TOXIN").values,
+            "강릉_필러화장품(파마리서치)($mn)": r_col("REG_GANGNEUNG_COS").values,
+            "강릉_YoY(%)": _yoy_from_series(r_col("REG_GANGNEUNG_COS"), r_months).values,
+            "안산_통신부품(RFM)($mn)": r_col("REG_ANSAN_RFM").values,
+            "안산_YoY(%)": _yoy_from_series(r_col("REG_ANSAN_RFM"), r_months).values,
+            "광주북구_광트랜시버(오이)($mn)": r_col("REG_GWANGJU_OE").values,
+            "광주_YoY(%)": _yoy_from_series(r_col("REG_GWANGJU_OE"), r_months).values,
+            "화성_광학검사(ADS등)($mn)": r_col("REG_HWASEONG_ADS").values,
+            "화성광학_YoY(%)": _yoy_from_series(r_col("REG_HWASEONG_ADS"), r_months).values,
+        })
+    else:
+        df_regional = pd.DataFrame(columns=reg_cols)
+
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     wb = Workbook()
     wb.properties.creator = "biyosi research"
@@ -826,6 +1157,10 @@ def export_databook_excel(df: pd.DataFrame, cdf: pd.DataFrame, out_path: str):
         ("반도체장비_수입(CAPEX)", df_eq_imp),
         ("반도체장비_수출", df_eq_exp),
         ("변압기_전력기기", df_power),
+        ("2차전지_수출입", df_battery),
+        ("화장품_미용기기_톡신", df_beauty),
+        ("AI광통신_통신장비", df_optical),
+        ("지자체_개별주프록시", df_regional),
         ("메모리_반도체", df_memory),
         ("기판_소재_IT부품", df_substrate),
         ("10D_20D_잠정치", df_tent),
@@ -856,18 +1191,50 @@ def _to_tg_html(text: str) -> str:
     return re.sub(r"\*([^*\n]+)\*", r"<b>\1</b>", html.escape(text))
 
 
+def _split_tg_messages(text: str, max_html_len: int = 3800) -> list:
+    if len(_to_tg_html(text)) <= max_html_len:
+        return [text]
+    chunks = []
+    current = ""
+    for block in text.split("\n\n"):
+        candidate = f"{current}\n\n{block}".strip() if current else block
+        if len(_to_tg_html(candidate)) <= max_html_len:
+            current = candidate
+        else:
+            if current:
+                chunks.append(current)
+            if len(_to_tg_html(block)) <= max_html_len:
+                current = block
+            else:
+                sub_cur = ""
+                for line in block.splitlines():
+                    sub_cand = f"{sub_cur}\n{line}".strip() if sub_cur else line
+                    if len(_to_tg_html(sub_cand)) <= max_html_len:
+                        sub_cur = sub_cand
+                    else:
+                        if sub_cur:
+                            chunks.append(sub_cur)
+                        sub_cur = line
+                current = sub_cur
+    if current:
+        chunks.append(current)
+    return chunks
+
+
 def send_telegram_report(summary_text: str, chart_groups: list):
     if not TELEGRAM_TOKEN or not TELEGRAM_CHAT_ID:
         print("텔레그램 환경변수가 없어 콘솔 출력으로 대체합니다:\n", summary_text)
         return
 
-    resp = requests.post(
-        f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage",
-        json={"chat_id": TELEGRAM_CHAT_ID, "text": _to_tg_html(summary_text), "parse_mode": "HTML"},
-        timeout=15,
-    )
-    if not resp.ok:
-        raise RuntimeError(f"Telegram API error ({resp.status_code}): {resp.text}")
+    msg_chunks = _split_tg_messages(summary_text)
+    for chunk in msg_chunks:
+        resp = requests.post(
+            f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage",
+            json={"chat_id": TELEGRAM_CHAT_ID, "text": _to_tg_html(chunk), "parse_mode": "HTML"},
+            timeout=15,
+        )
+        if not resp.ok:
+            raise RuntimeError(f"Telegram API error ({resp.status_code}): {resp.text}")
 
     sent_imgs = 0
     sent_albums = 0
@@ -1027,6 +1394,64 @@ if __name__ == "__main__":
             f"- *{r['item_name']}*: ${r['amt_mn']:,.1f}mn ({r['yoy_amt']:+.1f}% YoY, {r['mom_amt']:+.1f}% MoM){extra}"
         )
 
+    lines.append(f"\n*[월간 2차전지 수출입 ({latest_month_ym})]*")
+    for k in ["BAT_LIION", "BAT_EV", "BAT_ESS", "BAT_CATHODE", "BAT_NCM", "BAT_NCA", "BAT_IMP_LIOH"]:
+        r = month_metrics[month_metrics["item_key"] == k]
+        if r.empty:
+            continue
+        r = r.iloc[0]
+        lines.append(
+            f"- *{r['item_name']}*: ${r['amt_mn']:,.1f}mn ({r['yoy_amt']:+.1f}% YoY, {r['mom_amt']:+.1f}% MoM) | 단가 ${r['unit_price']:,.1f}/kg ({r['mom_prc']:+.1f}% MoM)"
+        )
+
+    lines.append(f"\n*[월간 화장품 · 미용기기 · 톡신 ({latest_month_ym})]*")
+    for k in ["COSMETICS", "BEAUTY_DEV", "COS_BASIC", "COS_MASK", "TOXIN"]:
+        r = month_metrics[month_metrics["item_key"] == k]
+        if r.empty:
+            continue
+        r = r.iloc[0]
+        extra = ""
+        if k == "COSMETICS" and not cdf.empty:
+            eu_parts = []
+            for cc, lb in [("NL", "NL"), ("GB", "GB"), ("PL", "PL")]:
+                crow = cdf[(cdf["base_ym"] == latest_month_ym) & (cdf["item_key"] == "COSMETICS") & (cdf["country"] == cc)]
+                if not crow.empty:
+                    eu_parts.append(f"{lb} ${float(crow['amount_usd'].iloc[0])/1e6:.1f}mn({float(crow['share_pct'].iloc[0]):.1f}%)")
+            if eu_parts:
+                extra = " | 유럽거점: " + " · ".join(eu_parts)
+        lines.append(
+            f"- *{r['item_name']}*: ${r['amt_mn']:,.1f}mn ({r['yoy_amt']:+.1f}% YoY, {r['mom_amt']:+.1f}% MoM){extra}"
+        )
+
+    lines.append(f"\n*[월간 AI 광통신 · 통신장비 ({latest_month_ym})]*")
+    for k in ["OPT_CABLE", "OPT_FIBER", "TEL_TRANS", "TEL_ANTENNA"]:
+        r = month_metrics[month_metrics["item_key"] == k]
+        if r.empty:
+            continue
+        r = r.iloc[0]
+        lines.append(
+            f"- *{r['item_name']}*: ${r['amt_mn']:,.1f}mn ({r['yoy_amt']:+.1f}% YoY, {r['mom_amt']:+.1f}% MoM)"
+        )
+
+    rdf = pd.read_csv(REGIONAL_DB_PATH) if os.path.exists(REGIONAL_DB_PATH) else pd.DataFrame()
+    latest_reg_ym = latest_month_ym
+    if not rdf.empty:
+        rdf["unit_price_kg"] = 0.0
+        latest_reg_ym = str(rdf[rdf["period_type"] == "MONTH"]["base_ym"].max())
+        reg_metrics = calc_metrics(rdf, latest_reg_ym, "MONTH")
+        lines.append(f"\n*[월간 지자체 개별주 프록시 ({latest_reg_ym})]*")
+        for k in [
+            "REG_CHUNCHEON_TOXIN", "REG_HWASEONG_TOXIN", "REG_CHEONGJU_TOXIN", "REG_GANGNEUNG_COS",
+            "REG_ANSAN_RFM", "REG_GWANGJU_OE", "REG_HWASEONG_ADS",
+        ]:
+            r = reg_metrics[reg_metrics["item_key"] == k]
+            if r.empty:
+                continue
+            r = r.iloc[0]
+            lines.append(
+                f"- *{r['item_name']}*: ${r['amt_mn']:,.2f}mn ({r['yoy_amt']:+.1f}% YoY, {r['mom_amt']:+.1f}% MoM)"
+            )
+
     lines.extend(format_country_summary(latest_month_ym))
     lines.append(f"\n— 자료: 관세청 수출입무역통계 | *{BRAND_TAG}*")
     summary_msg = "\n".join(lines)
@@ -1039,6 +1464,7 @@ if __name__ == "__main__":
                 "latest_month_ym": latest_month_ym,
                 "latest_tent_ym": latest_tent_ym,
                 "latest_tent_period": latest_tent_period,
+                "latest_reg_ym": latest_reg_ym,
                 "brand": BRAND_TAG,
             },
             f,
@@ -1057,6 +1483,13 @@ if __name__ == "__main__":
     c09 = os.path.join(OUT_DIR, "chart_09_equip_export.png")
     c10 = os.path.join(OUT_DIR, "chart_10_power_uhv.png")
     c11 = os.path.join(OUT_DIR, "chart_11_power_med_dry.png")
+    c12 = os.path.join(OUT_DIR, "chart_12_bat_cell_cathode.png")
+    c13 = os.path.join(OUT_DIR, "chart_13_bat_materials.png")
+    c14 = os.path.join(OUT_DIR, "chart_14_cosmetics_global.png")
+    c15 = os.path.join(OUT_DIR, "chart_15_beauty_dev_toxin.png")
+    c16 = os.path.join(OUT_DIR, "chart_16_regional_beauty.png")
+    c17 = os.path.join(OUT_DIR, "chart_17_optical_telecom.png")
+    c18 = os.path.join(OUT_DIR, "chart_18_regional_optical.png")
 
     plot_meritz_detail(df, ["DRAM_EX_MOD", "DRAM_MOD"], latest_month_ym, "메모리 반도체 ① 디램 수출 & 단가", c01)
     plot_meritz_detail(df, ["MCP_HBM", "NAND"], latest_month_ym, "메모리 반도체 ② HBM · 낸드 수출 & 단가", c02)
@@ -1069,13 +1502,19 @@ if __name__ == "__main__":
 
     plot_hana_equipment_cards(df, cdf, latest_month_ym, c08, c09)
     plot_power_transformer_cards(df, cdf, latest_month_ym, c10, c11)
-    export_databook_excel(df, cdf, DATABOOK_PATH)
+    plot_battery_cards(df, latest_month_ym, c12, c13)
+    plot_beauty_cards(df, cdf, rdf, latest_month_ym, latest_reg_ym, c14, c15, c16)
+    plot_optical_cards(df, rdf, latest_month_ym, latest_reg_ym, c17, c18)
+    export_databook_excel(df, cdf, DATABOOK_PATH, rdf=rdf)
 
     chart_groups = [
-        (f"📊 *[1/4] 메모리 반도체 수출 & 단가 ({latest_month_ym})* | {BRAND_TAG}", [c01, c02, c03]),
-        (f"📦 *[2/4] 기판 · 패키징 소재 · 부품 ({latest_month_ym})* | {BRAND_TAG}", [c04, c05, c06, c07]),
-        (f"🏭 *[3/4] 반도체 장비 수출입 & 국별 비중 ({latest_month_ym})* | {BRAND_TAG}", [c08, c09]),
-        (f"⚡ *[4/4] 변압기 · 전력기기 수출 & 국별 비중 ({latest_month_ym})* | {BRAND_TAG}", [c10, c11]),
+        (f"📊 *[1/7] 메모리 반도체 수출 & 단가 ({latest_month_ym})* | {BRAND_TAG}", [c01, c02, c03]),
+        (f"📦 *[2/7] 기판 · 패키징 소재 · 부품 ({latest_month_ym})* | {BRAND_TAG}", [c04, c05, c06, c07]),
+        (f"🏭 *[3/7] 반도체 장비 수출입 & 국별 비중 ({latest_month_ym})* | {BRAND_TAG}", [c08, c09]),
+        (f"⚡ *[4/7] 변압기 · 전력기기 수출 & 국별 비중 ({latest_month_ym})* | {BRAND_TAG}", [c10, c11]),
+        (f"🔋 *[5/7] 2차전지 셀 · 양극재 · 원재료 ({latest_month_ym})* | {BRAND_TAG}", [c12, c13]),
+        (f"✨ *[6/7] K-뷰티 · 미용기기 · 톡신 ({latest_month_ym})* | {BRAND_TAG}", [c14, c15, c16]),
+        (f"🌐 *[7/7] AI 광통신 · 통신장비 & 지자체 ({latest_month_ym})* | {BRAND_TAG}", [c17, c18]),
     ]
 
     if "--no-send" in sys.argv:

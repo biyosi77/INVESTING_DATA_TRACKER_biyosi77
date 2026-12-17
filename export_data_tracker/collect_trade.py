@@ -4,14 +4,16 @@ import time
 from datetime import datetime, timedelta, timezone
 import requests
 import pandas as pd
-from items_config import COUNTRY_KO_MAP, TENTATIVE_ITEMS, TRACKING_ITEMS
+from items_config import COUNTRY_KO_MAP, REGIONAL_ITEMS, TENTATIVE_ITEMS, TRACKING_ITEMS
 
 DB_PATH = "data/trade_db.csv"
 COUNTRY_DB_PATH = "data/trade_country_db.csv"
+REGIONAL_DB_PATH = "data/trade_regional_db.csv"
 
 INDEX_URL = "https://tradedata.go.kr/cts/index.do"
 TRADE_URL = "https://tradedata.go.kr/cts/hmpg/retrieveTrade.do"
 TENTATIVE_URL = "https://tradedata.go.kr/cts/hmpg/retrieveTentativeValues.do"
+REGION_URL = "https://tradedata.go.kr/cts/hmpg/retrieveTradeRegion.do"
 
 BASE_HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
@@ -307,6 +309,129 @@ def collect_monthly_range(
     return pd.DataFrame(records), pd.DataFrame(country_records)
 
 
+def fetch_regional_monthly_range(
+    client: CustomsSession,
+    sido_cd: str,
+    sgg_cd: str,
+    hsk_code: str,
+    start_ym_compact: str,
+    end_ym_compact: str,
+) -> dict:
+    """
+    Fetch municipal-level (시·군·구) monthly HS statistics from tradedata.go.kr.
+    Returns { 'YYYY-MM': (exp_usd, imp_usd) }.
+    """
+    col = f"HS{len(hsk_code)}_SGN"
+    page = 1
+    page_size = 200
+    fetched = 0
+    total_count = None
+    totals_by_ym = {}
+
+    while True:
+        params = {
+            "tradeKind": "ETS_MNK_1040000A",
+            "sidosggKind": "sgg",
+            "priodKind": "MON",
+            "priodFr": start_ym_compact,
+            "priodTo": end_ym_compact,
+            "statsBase": "acptDd",
+            "sidoCd": sido_cd,
+            "sggCd": sgg_cd,
+            "hsSgnGrpCol": col,
+            "hsSgnWhrCol": col,
+            "hsSgn": hsk_code,
+            "subHsSgn": "N",
+            "selectPaging": str(page),
+            "showPagingLine": str(page_size),
+            "sortColumn": "",
+            "sortOrder": "",
+        }
+        data = client.post_json(REGION_URL, params)
+        if total_count is None:
+            total_count = int(data.get("count", 0) or 0)
+        items = data.get("items", [])
+        if not items:
+            break
+
+        for it in items:
+            priod_title = str(it.get("priodTitle", "")).strip()
+            if not priod_title or priod_title == "총계" or "." not in priod_title:
+                continue
+            ym = priod_title.replace(".", "-")
+            exp_usd = parse_num(it.get("expUsdAmt")) * 1000.0
+            imp_usd = parse_num(it.get("impUsdAmt")) * 1000.0
+            prev = totals_by_ym.get(ym, (0.0, 0.0))
+            totals_by_ym[ym] = (prev[0] + exp_usd, prev[1] + imp_usd)
+
+        fetched += len(items)
+        if fetched >= total_count:
+            break
+        page += 1
+        time.sleep(0.05)
+
+    return totals_by_ym
+
+
+def collect_regional_range(
+    client: CustomsSession,
+    start_ym_compact: str,
+    end_ym_compact: str,
+    item_keys: list = None,
+) -> pd.DataFrame:
+    """
+    Collect REGIONAL_ITEMS (municipal proxies) across a <=12-month window.
+    Caches (sido_cd, sgg_cd, hsk) queries to avoid duplicate requests.
+    """
+    today_str = kst_now().strftime("%Y-%m-%d")
+    selected = (
+        {k: REGIONAL_ITEMS[k] for k in item_keys if k in REGIONAL_ITEMS}
+        if item_keys is not None
+        else REGIONAL_ITEMS
+    )
+    if not selected:
+        return pd.DataFrame()
+
+    cache = {}
+    available_yms = set()
+    unique_queries = sorted({
+        (sido_cd, sgg_cd, hsk)
+        for cfg in selected.values()
+        for sido_cd, sgg_cd in cfg["regions"]
+        for hsk in cfg["hsk"]
+    })
+
+    for sido_cd, sgg_cd, hsk in unique_queries:
+        res = fetch_regional_monthly_range(
+            client, sido_cd, sgg_cd, hsk, start_ym_compact, end_ym_compact
+        )
+        cache[(sido_cd, sgg_cd, hsk)] = res
+        available_yms.update(res.keys())
+        time.sleep(0.04)
+
+    records = []
+    for ym in sorted(available_yms):
+        for item_key, cfg in selected.items():
+            tot_dlr = 0.0
+            for sido_cd, sgg_cd in cfg["regions"]:
+                for hsk in cfg["hsk"]:
+                    e_dlr, i_dlr = cache[(sido_cd, sgg_cd, hsk)].get(ym, (0.0, 0.0))
+                    tot_dlr += e_dlr if cfg["flow"] == "EXP" else i_dlr
+            records.append({
+                "base_ym": ym,
+                "period_type": "MONTH",
+                "item_key": item_key,
+                "item_name": cfg["name"],
+                "region_label": cfg["region_label"],
+                "group": cfg["group"],
+                "flow": cfg["flow"],
+                "amount_usd": round(tot_dlr, 2),
+                "updated_at": today_str,
+            })
+
+    return pd.DataFrame(records)
+
+
 def upsert_csv(df_new: pd.DataFrame, path: str, keys: list):
     if df_new.empty:
         return
@@ -367,7 +492,52 @@ def run_verify_sample():
         mom = ((r["amount_usd"] / r_m["amount_usd"]) - 1.0) * 100.0 if r_m["amount_usd"] > 0 else 0.0
         print(f"  {r['item_name']}: ${r['amount_usd']/1e6:,.2f}mn ({yoy:+.1f}% YoY, {mom:+.1f}% MoM)")
     assert df_t_cur[df_t_cur["item_key"] == "TENT_EXP_SEMI"]["amount_usd"].iloc[0] > 1e10, "10D 반도체 잠정치 이상"
+
+    print("\n=== [검증 4] Phase 2 (2026-11 월간) & 지자체(2026-10) 벤치마크 대조 ===")
+    p2_benchmarks = [
+        ("COSMETICS", 1169.4),
+        ("BEAUTY_DEV", 43.5),
+        ("TOXIN", 42.0),
+        ("BAT_NCM", 490.0),
+    ]
+    for key, b_mn in p2_benchmarks:
+        row = df_m[df_m["item_key"] == key].iloc[0]
+        act_mn = row["amount_usd"] / 1_000_000.0
+        diff_pct = ((act_mn / b_mn) - 1.0) * 100.0
+        print(f"  {key:<14}: ${act_mn:8.2f}mn (벤치 ${b_mn:,.1f}mn, 오차 {diff_pct:+.2f}%)")
+        assert abs(diff_pct) < 5.0, f"{key} Phase2 오차 5% 초과: {diff_pct:.2f}%"
+
+    df_reg = collect_regional_range(client, "202610", "202610")
+    reg_benchmarks = [
+        ("REG_CHUNCHEON_TOXIN", 21.0),
+        ("REG_GANGNEUNG_COS", 15.0),
+    ]
+    for key, b_mn in reg_benchmarks:
+        row = df_reg[df_reg["item_key"] == key].iloc[0]
+        act_mn = row["amount_usd"] / 1_000_000.0
+        diff_pct = ((act_mn / b_mn) - 1.0) * 100.0
+        print(f"  {key:<20}: ${act_mn:6.2f}mn (벤치 ${b_mn:,.1f}mn, 오차 {diff_pct:+.2f}%)")
+        assert abs(diff_pct) < 5.0, f"{key} 지자체 오차 5% 초과: {diff_pct:.2f}%"
+
     print("\n모든 샘플 검증 통과!")
+
+
+def run_backfill_regional(start_ym: str = "2018-01", client: CustomsSession = None):
+    """Backfill municipal-level proxy metrics from start_ym to present."""
+    client = client or CustomsSession()
+    now = kst_now()
+    start_year = int(start_ym.split("-")[0])
+    cur_year, cur_month = now.year, now.month
+
+    for year in range(start_year, cur_year + 1):
+        start_m = int(start_ym.split("-")[1]) if year == start_year else 1
+        end_m = cur_month if year == cur_year else 12
+        s_ym = f"{year:04d}{start_m:02d}"
+        e_ym = f"{year:04d}{end_m:02d}"
+        print(f"=== Backfill 지자체 수집 중: {year}년 ({s_ym}~{e_ym}) ===", flush=True)
+        df_reg = collect_regional_range(client, s_ym, e_ym)
+        upsert_csv(df_reg, REGIONAL_DB_PATH, ["base_ym", "period_type", "item_key"])
+    print("지자체 백필 완료!", flush=True)
 
 
 def run_backfill(start_ym: str = "2016-01"):
@@ -392,29 +562,33 @@ def run_backfill(start_ym: str = "2016-01"):
         print(f"=== Backfill {p_type} 잠정치 수집 중 ({start_compact}~{end_compact}) ===", flush=True)
         df_t = fetch_tentative_range(client, start_compact, end_compact, p_type)
         upsert_csv(df_t, DB_PATH, ["base_ym", "period_type", "item_key"])
+
+    run_backfill_regional("2018-01", client=client)
     print("전체 백필 완료!", flush=True)
 
 
 def run_incremental_update():
-    """Refresh latest 2 months of MONTH, 10D, and 20D data to capture provisional & finalized revisions."""
+    """Refresh latest 2 months of MONTH, 10D, 20D, and municipal regional data."""
     client = CustomsSession()
     now = kst_now()
     prev_month_end = now.replace(day=1) - timedelta(days=1)
     start_compact = prev_month_end.strftime("%Y%m")
     end_compact = now.strftime("%Y%m")
 
-    print(f"정기 수집 실행: 구간={start_compact}~{end_compact} (MONTH / 10D / 20D)", flush=True)
+    print(f"정기 수집 실행: 구간={start_compact}~{end_compact} (MONTH / 10D / 20D / 지자체)", flush=True)
     if prev_month_end.year == now.year:
         df_main, df_nat = collect_monthly_range(client, start_compact, end_compact)
         upsert_csv(df_main, DB_PATH, ["base_ym", "period_type", "item_key"])
         upsert_csv(df_nat, COUNTRY_DB_PATH, ["base_ym", "item_key", "country"])
+        df_reg = collect_regional_range(client, start_compact, end_compact)
+        upsert_csv(df_reg, REGIONAL_DB_PATH, ["base_ym", "period_type", "item_key"])
     else:
-        df_m1, df_n1 = collect_monthly_range(client, start_compact, start_compact)
-        upsert_csv(df_m1, DB_PATH, ["base_ym", "period_type", "item_key"])
-        upsert_csv(df_n1, COUNTRY_DB_PATH, ["base_ym", "item_key", "country"])
-        df_m2, df_n2 = collect_monthly_range(client, end_compact, end_compact)
-        upsert_csv(df_m2, DB_PATH, ["base_ym", "period_type", "item_key"])
-        upsert_csv(df_n2, COUNTRY_DB_PATH, ["base_ym", "item_key", "country"])
+        for ym_c in (start_compact, end_compact):
+            df_m, df_n = collect_monthly_range(client, ym_c, ym_c)
+            upsert_csv(df_m, DB_PATH, ["base_ym", "period_type", "item_key"])
+            upsert_csv(df_n, COUNTRY_DB_PATH, ["base_ym", "item_key", "country"])
+            df_reg = collect_regional_range(client, ym_c, ym_c)
+            upsert_csv(df_reg, REGIONAL_DB_PATH, ["base_ym", "period_type", "item_key"])
 
     for p_type in ("10D", "20D"):
         df_t = fetch_tentative_range(client, start_compact, end_compact, p_type)
@@ -449,6 +623,8 @@ if __name__ == "__main__":
     arg = sys.argv[1] if len(sys.argv) > 1 else ""
     if arg == "--test":
         run_verify_sample()
+    elif arg == "--backfill-regional":
+        run_backfill_regional("2018-01")
     elif arg == "--backfill-items" and len(sys.argv) > 2:
         keys = [k.strip() for k in sys.argv[2].split(",") if k.strip()]
         run_backfill_items(keys, "2016-01")

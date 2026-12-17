@@ -19,7 +19,7 @@ const TRADE_CONFIG = {
   DATA_SUBDIR: 'export_data_tracker/data',
   DUE_DAYS: [1, 11, 16, 21],
   DRIVE_FOLDER_ID: '1JM-6d33jjQt9f8IVTZzFClGlF3Q1In8E',
-  FILES_TO_SYNC: ['trade_databook.xlsx', 'trade_db.csv', 'trade_country_db.csv'],
+  FILES_TO_SYNC: ['trade_databook.xlsx', 'trade_db.csv', 'trade_country_db.csv', 'trade_regional_db.csv'],
   ARCHIVE_MONTHLY_ON_DAY_16: true,
 };
 

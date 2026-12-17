@@ -13,6 +13,14 @@ COUNTRY_KO_MAP = {
     "SA": "사우디아라비아",
     "NO": "노르웨이",
     "IN": "인도",
+    "PL": "폴란드",
+    "HU": "헝가리",
+    "CL": "칠레",
+    "HK": "홍콩",
+    "FR": "프랑스",
+    "BR": "브라질",
+    "TH": "태국",
+    "VN": "베트남",
 }
 
 TRACKING_ITEMS = {
@@ -70,9 +78,39 @@ TRACKING_ITEMS = {
     "TRF_DIST": {"name": "배전변압기(650kVA이하)", "flow": "EXP", "hsk": ["850421"], "group": "POWER", "countries": ["US", "JP", "CN"]},
     "TRF_DRY_BIG": {"name": "대형건식변압기(500kVA초과)", "flow": "EXP", "hsk": ["850434"], "group": "POWER", "countries": ["US", "JP", "CN"]},
 
-    # 6. 기타 섹터
+    # 6. 2차전지 수출입
+    "BAT_LIION": {"name": "리튬이온전지_전체", "flow": "EXP", "hsk": ["850760"], "group": "BATTERY", "countries": ["US", "DE", "PL", "HU", "CN", "JP"]},
+    "BAT_EV": {"name": "전기차용_배터리", "flow": "EXP", "hsk": ["8507602000"], "group": "BATTERY", "countries": ["US", "DE", "PL", "HU"]},
+    "BAT_ESS": {"name": "ESS용_배터리", "flow": "EXP", "hsk": ["8507603000"], "group": "BATTERY", "countries": ["US", "GB", "AU", "DE"]},
+    "BAT_CATHODE": {"name": "양극재_전체(NCM+NCA)", "flow": "EXP", "hsk": ["2841909020", "2841909030"], "group": "BATTERY", "countries": ["US", "PL", "HU", "CA", "JP"]},
+    "BAT_NCM": {"name": "양극재_NCM", "flow": "EXP", "hsk": ["2841909020"], "group": "BATTERY", "countries": ["US", "PL", "HU", "CA"]},
+    "BAT_NCA": {"name": "양극재_NCA", "flow": "EXP", "hsk": ["2841909030"], "group": "BATTERY", "countries": ["US", "HU", "JP"]},
+    "BAT_COPPER_FOIL": {"name": "전지박(동박)", "flow": "EXP", "hsk": ["7410110000"], "group": "BATTERY", "countries": ["US", "PL", "HU", "MY"]},
+    "BAT_IMP_LIOH": {"name": "수산화리튬_수입", "flow": "IMP", "hsk": ["2825202000"], "group": "BATTERY", "countries": ["CN", "CL", "AU"]},
+    "BAT_IMP_ANODE": {"name": "인조흑연_음극재수입", "flow": "IMP", "hsk": ["3801101000"], "group": "BATTERY", "countries": ["CN", "JP"]},
+    "BAT_IMP_NGRAPH": {"name": "천연흑연_수입", "flow": "IMP", "hsk": ["2504109000"], "group": "BATTERY", "countries": ["CN"]},
+
+    # 7. 화장품 · 가정용 미용기기 · 에스테틱 (수출)
+    "COSMETICS": {"name": "화장품_전체", "flow": "EXP", "hsk": ["3304"], "group": "BEAUTY", "countries": ["US", "CN", "HK", "JP", "NL", "GB", "PL", "AU", "BR"]},
+    "COS_BASIC": {"name": "기초화장품", "flow": "EXP", "hsk": ["3304991000"], "group": "BEAUTY", "countries": ["US", "CN", "JP", "NL", "GB", "PL"]},
+    "COS_COLOR": {"name": "색조화장품", "flow": "EXP", "hsk": ["330410", "330420", "3304992000"], "group": "BEAUTY", "countries": ["US", "JP", "CN"]},
+    "COS_SUN_ETC": {"name": "선케어·필러기타화장품", "flow": "EXP", "hsk": ["3304999000"], "group": "BEAUTY", "countries": ["US", "FR", "JP", "NL", "GB"]},
+    "COS_MASK": {"name": "마스크팩", "flow": "EXP", "hsk": ["3307904000"], "group": "BEAUTY", "countries": ["US", "JP", "CN", "NL", "GB"]},
+    "COS_HAIR": {"name": "헤어케어", "flow": "EXP", "hsk": ["3305"], "group": "BEAUTY"},
+    "COS_BODY": {"name": "바디워시", "flow": "EXP", "hsk": ["340130"], "group": "BEAUTY"},
+    "BEAUTY_DEV": {"name": "가정용미용기기(에이피알)", "flow": "EXP", "hsk": ["8543702020"], "group": "BEAUTY", "countries": ["US", "JP", "HK", "GB", "NL"]},
+    "TOXIN": {"name": "보툴리눔_톡신", "flow": "EXP", "hsk": ["3002491000", "3002909000"], "group": "BEAUTY", "countries": ["CN", "BR", "US", "TH", "JP"]},
+
+    # 8. AI 광통신 · 통신장비 (수출)
+    "OPT_FIBER": {"name": "광섬유_원선", "flow": "EXP", "hsk": ["900110"], "group": "OPTICAL", "countries": ["US", "CN", "JP", "TW"]},
+    "OPT_CABLE": {"name": "광케이블", "flow": "EXP", "hsk": ["854470"], "group": "OPTICAL", "countries": ["US", "JP", "GB", "AU"]},
+    "OPT_CONN": {"name": "광섬유_커넥터", "flow": "EXP", "hsk": ["853670"], "group": "OPTICAL", "countries": ["US", "CN", "TW", "JP"]},
+    "TEL_TRANS": {"name": "광전송·통신변환기기", "flow": "EXP", "hsk": ["851762"], "group": "OPTICAL", "countries": ["US", "JP", "TW", "VN"]},
+    "TEL_ANTENNA": {"name": "기지국_안테나", "flow": "EXP", "hsk": ["851771"], "group": "OPTICAL", "countries": ["US", "JP", "IN"]},
+    "TEL_BASE": {"name": "이동통신_기지국", "flow": "EXP", "hsk": ["851761"], "group": "OPTICAL", "countries": ["US", "JP", "IN"]},
+
+    # 9. 기타 섹터
     "DISP_EQ": {"name": "디스플레이장비", "flow": "EXP", "hsk": ["848630"], "group": "ETC"},
-    "COSMETICS": {"name": "화장품", "flow": "EXP", "hsk": ["3304"], "group": "ETC"},
     "RAMEN": {"name": "라면", "flow": "EXP", "hsk": ["1902301010"], "group": "ETC"},
 }
 
@@ -96,3 +134,62 @@ TENTATIVE_ITEMS = [
     {"item_key": "TENT_IMP_PRECISION", "name": "정밀기기수입(잠정)", "flow": "IMP", "imex": "I", "field": "itemUsdAmt06"},
     {"item_key": "TENT_IMP_WIRELESS", "name": "무선통신기기수입(잠정)", "flow": "IMP", "imex": "I", "field": "itemUsdAmt08"},
 ]
+
+REGIONAL_ITEMS = {
+    "REG_CHUNCHEON_TOXIN": {
+        "name": "춘천_톡신(휴젤)",
+        "region_label": "강원 춘천시",
+        "regions": [("51", "200")],
+        "flow": "EXP",
+        "hsk": ["300249", "300290"],
+        "group": "REG_BEAUTY",
+    },
+    "REG_HWASEONG_TOXIN": {
+        "name": "화성_톡신(대웅제약)",
+        "region_label": "경기 화성시",
+        "regions": [("41", "445")],
+        "flow": "EXP",
+        "hsk": ["300249", "300290"],
+        "group": "REG_BEAUTY",
+    },
+    "REG_CHEONGJU_TOXIN": {
+        "name": "청주_톡신(메디톡스등)",
+        "region_label": "충북 청주시",
+        "regions": [("43", "360")],
+        "flow": "EXP",
+        "hsk": ["300249", "300290"],
+        "group": "REG_BEAUTY",
+    },
+    "REG_GANGNEUNG_COS": {
+        "name": "강릉_필러화장품(파마리서치)",
+        "region_label": "강원 강릉시",
+        "regions": [("51", "210")],
+        "flow": "EXP",
+        "hsk": ["330499"],
+        "group": "REG_BEAUTY",
+    },
+    "REG_ANSAN_RFM": {
+        "name": "안산_통신부품(RF머트리얼즈)",
+        "region_label": "경기 안산시",
+        "regions": [("41", "425")],
+        "flow": "EXP",
+        "hsk": ["851779", "851770"],
+        "group": "REG_OPTICAL",
+    },
+    "REG_GWANGJU_OE": {
+        "name": "광주북구_광트랜시버(오이솔루션)",
+        "region_label": "광주 북구",
+        "regions": [("29", "500"), ("12", "500")],  # 26.07 전남광주통합 행정개편 자동 연속 합산
+        "flow": "EXP",
+        "hsk": ["851762"],
+        "group": "REG_OPTICAL",
+    },
+    "REG_HWASEONG_ADS": {
+        "name": "화성_광학검사정렬(에이디에스테크등)",
+        "region_label": "경기 화성시",
+        "regions": [("41", "445")],
+        "flow": "EXP",
+        "hsk": ["903149"],
+        "group": "REG_OPTICAL",
+    },
+}
