@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
 Daily AI GPU Rental Price Tracker
-- Collects hourly rental prices (USD/GPU/hr) and available GPU counts from:
-  1. Vast.ai Public API (console.vast.ai/api/v0/bundles/)
-  2. RunPod Public GraphQL API (api.runpod.io/graphql)
-  3. Price of Compute Public API (priceofcompute.com/api/v1/prices/:sku & /history/:sku?format=csv)
+- Collects hourly rental prices (USD/GPU/hr) from:
+  1. Silicon Data Public Indices (data/silicon_data_indices.csv via silicon_data_tracker.py)
+  2. Price of Compute Public API (priceofcompute.com/api/v1/prices/:sku & /history/:sku?format=csv)
+  3. RunPod Public GraphQL API (api.runpod.io/graphql)
 - Auto-detects next-gen GPUs (GB200, VR200 / Vera Rubin) as soon as they appear on marketplaces
 - Normalizes metrics, calculates DoD (1D), WoW (7D), and MoM (30D) delta ($) & % changes
 - Appends/upserts to data/daily_gpu_prices.csv and data/daily_gpu_prices.json
@@ -40,7 +40,9 @@ DATA_DIR = BASE_DIR / "data"
 REPORTS_DIR = BASE_DIR / "reports"
 CSV_PATH = DATA_DIR / "daily_gpu_prices.csv"
 JSON_PATH = DATA_DIR / "daily_gpu_prices.json"
+SD_CSV_PATH = DATA_DIR / "silicon_data_indices.csv"
 CHART_PATH = REPORTS_DIR / "gpu_daily_trends.png"
+SPREAD_CHART_PATH = REPORTS_DIR / "ai_compute_spread_tokens.png"
 
 CORE_MODELS = [
     "H100 SXM",
@@ -49,6 +51,46 @@ CORE_MODELS = [
     "B200",
     "B300",
     "A100 80GB",
+]
+
+CHART_CORE_MODELS = [
+    "H100 SXM",
+    "H200",
+    "B200",
+    "B300",
+    "A100 80GB",
+    "MI300X",
+]
+
+SD_NEO_MAP = {
+    "H100 SXM": "h100-neo",
+    "H200": "h200-neo",
+    "B200": "b200-neo",
+    "B300": "b300-neo",
+    "A100 80GB": "a100-neo",
+    "MI300X": "mi300x-neo",
+}
+
+SD_CATEGORY_LABELS = {
+    "gpu_neocloud": "GPU Neo-Cloud",
+    "gpu_hyperscaler": "GPU Hyperscaler",
+    "llm_token": "LLM Token",
+    "memory": "Memory",
+}
+
+SD_INDEX_ORDER = [
+    "h100-neo",
+    "h200-neo",
+    "b200-neo",
+    "b300-neo",
+    "a100-neo",
+    "mi300x-neo",
+    "h100-hs",
+    "a100-hs",
+    "expenditure",
+    "open_expenditure",
+    "closed_expenditure",
+    "ram-gddr6",
 ]
 
 # 신규 세대 자동 감지 대상: 마켓플레이스에 첫 호가가 뜨면 자동으로 리포트/차트/텔레그램에 포함
@@ -76,30 +118,6 @@ HEADERS = {
 }
 
 
-def normalize_vast_model(gpu_name: str, gpu_ram_mb: float = 0) -> Optional[str]:
-    name = (gpu_name or "").upper().strip()
-    if "VR200" in name or "RUBIN" in name:
-        return "VR200"
-    if "GB200" in name:
-        return "GB200"
-    if "B300" in name:
-        return "B300"
-    if "B200" in name:
-        return "B200"
-    if "H200" in name:
-        return "H200"
-    if "H100" in name:
-        if "PCIE" in name or "NVL" in name:
-            return "H100 PCIe"
-        return "H100 SXM"
-    if "A100" in name:
-        if gpu_ram_mb and gpu_ram_mb < 60000:
-            return None
-        if "80" in name or "SXM" in name or gpu_ram_mb >= 60000:
-            return "A100 80GB"
-    return None
-
-
 def normalize_runpod_model(gpu_id: str, display_name: str, mem_gb: float = 0) -> Optional[str]:
     text = f"{gpu_id} {display_name}".upper()
     if "VR200" in text or "RUBIN" in text:
@@ -111,49 +129,18 @@ def normalize_runpod_model(gpu_id: str, display_name: str, mem_gb: float = 0) ->
     if "B200" in text:
         return "B200"
     if "H200" in text:
+        if "NVL" in text:
+            return None
         return "H200"
     if "H100" in text:
-        if "PCIE" in text or "NVL" in text:
+        if "NVL" in text:
+            return None
+        if "PCIE" in text:
             return "H100 PCIe"
         return "H100 SXM"
     if "A100" in text and (mem_gb >= 75 or "80" in text):
         return "A100 80GB"
     return None
-
-
-def fetch_vastai_data(timeout: int = 20) -> Dict[str, Dict[str, Any]]:
-    results: Dict[str, Dict[str, Any]] = {
-        m: {"ondemand_prices": [], "spot_prices": [], "available_gpus": 0}
-        for m in TARGET_MODELS
-    }
-    query = {
-        "rentable": {"eq": True},
-        "verified": {"eq": True},
-        "order": [["dph_total", "asc"]],
-        "limit": 1000,
-    }
-    url = "https://console.vast.ai/api/v0/bundles/"
-    resp = requests.get(url, params={"q": json.dumps(query)}, headers=HEADERS, timeout=timeout)
-    resp.raise_for_status()
-    offers = resp.json().get("offers", [])
-
-    for offer in offers:
-        model = normalize_vast_model(offer.get("gpu_name", ""), float(offer.get("gpu_ram") or 0))
-        if not model:
-            continue
-        num_gpus = int(offer.get("num_gpus") or 1)
-        if num_gpus <= 0:
-            continue
-        dph_total = offer.get("dph_total")
-        min_bid = offer.get("min_bid")
-
-        results[model]["available_gpus"] += num_gpus
-        if dph_total and float(dph_total) > 0:
-            results[model]["ondemand_prices"].append(float(dph_total) / num_gpus)
-        if min_bid and float(min_bid) > 0:
-            results[model]["spot_prices"].append(float(min_bid) / num_gpus)
-
-    return results
 
 
 def fetch_runpod_data(timeout: int = 15) -> Dict[str, Dict[str, Any]]:
@@ -190,21 +177,37 @@ def fetch_runpod_data(timeout: int = 15) -> Dict[str, Dict[str, Any]]:
         resp = requests.post(url, json={"query": query_simple}, headers=HEADERS, timeout=timeout)
     resp.raise_for_status()
 
+    stock_rank = {"High": 3, "Medium": 2, "Low": 1}
     out: Dict[str, Dict[str, Any]] = {}
+    meta: Dict[str, Tuple[bool, bool, int]] = {}
     for g in resp.json().get("data", {}).get("gpuTypes", []):
+        gpu_id = g.get("id", "")
+        display_name = g.get("displayName", "")
         model = normalize_runpod_model(
-            g.get("id", ""),
-            g.get("displayName", ""),
+            gpu_id,
+            display_name,
             float(g.get("memoryInGb") or 0),
         )
         if not model:
             continue
         lp = g.get("lowestPrice") or {}
+        sec_price = g.get("securePrice")
+        status = lp.get("stockStatus")
+        text_u = f"{gpu_id} {display_name}".upper()
+        is_sxm = "SXM" in text_u or (model == "H200" and "NVL" not in text_u)
+        has_valid_price = bool(sec_price and float(sec_price) > 0)
+        cand_score = (has_valid_price, is_sxm, stock_rank.get(str(status or ""), 0))
+
+        # Prefer valid price, SXM variant, and higher stock status (e.g., B300 AC High over PC Low)
+        if model in out and meta[model] >= cand_score:
+            continue
+
+        meta[model] = cand_score
         out[model] = {
-            "secure_price": g.get("securePrice"),
+            "secure_price": sec_price,
             "community_price": g.get("communityPrice"),
             "spot_min_bid": lp.get("minimumBidPrice"),
-            "stock_status": lp.get("stockStatus"),
+            "stock_status": status,
         }
     return out
 
@@ -355,15 +358,8 @@ def _calc_delta(cur_val: Optional[float], prev_val: Optional[float]) -> Tuple[Op
 
 
 def aggregate_daily_records(today_str: str) -> Tuple[List[Dict[str, Any]], Dict[str, Dict[str, float]]]:
-    vast_data: Dict[str, Dict[str, Any]] = {}
     runpod_data: Dict[str, Dict[str, Any]] = {}
     poc_data: Dict[str, Dict[str, Any]] = {}
-
-    try:
-        vast_data = fetch_vastai_data()
-        print(f"[Vast.ai] fetched {sum(v['available_gpus'] for v in vast_data.values())} GPUs")
-    except Exception as exc:
-        print(f"[Vast.ai] fetch warning: {exc}")
 
     try:
         runpod_data = fetch_runpod_data()
@@ -380,14 +376,12 @@ def aggregate_daily_records(today_str: str) -> Tuple[List[Dict[str, Any]], Dict[
     external_history: Dict[str, Dict[str, float]] = {}
 
     for model in TARGET_MODELS:
-        v = vast_data.get(model, {})
         rp = runpod_data.get(model, {})
         poc = poc_data.get(model, {})
         if poc.get("history"):
             external_history[model] = poc["history"]
 
         od_pool: List[float] = []
-        od_pool.extend(v.get("ondemand_prices", []))
         od_pool.extend(poc.get("od_list", []))
         if rp.get("secure_price"):
             od_pool.append(float(rp["secure_price"]))
@@ -395,7 +389,6 @@ def aggregate_daily_records(today_str: str) -> Tuple[List[Dict[str, Any]], Dict[
             od_pool.append(float(rp["community_price"]))
 
         spot_pool: List[float] = []
-        spot_pool.extend(v.get("spot_prices", []))
         spot_pool.extend(poc.get("spot_list", []))
         if rp.get("spot_min_bid"):
             spot_pool.append(float(rp["spot_min_bid"]))
@@ -415,9 +408,8 @@ def aggregate_daily_records(today_str: str) -> Tuple[List[Dict[str, Any]], Dict[
             else (round(statistics.median(spot_pool), 2) if spot_pool else None)
         )
 
-        avail_gpus = int(v.get("available_gpus") or 0)
         rp_secure = round(float(rp["secure_price"]), 2) if rp.get("secure_price") else None
-        has_live = any([od_min is not None, od_median is not None, avail_gpus > 0, rp_secure is not None])
+        has_live = any([od_min is not None, od_median is not None, rp_secure is not None])
 
         # WATCH_MODELS(GB200, VR200)는 실제 호가/물량이 포착될 때만 기록
         if model in WATCH_MODELS and not has_live:
@@ -432,7 +424,6 @@ def aggregate_daily_records(today_str: str) -> Tuple[List[Dict[str, Any]], Dict[
                 "ondemand_mean_usd": od_mean,
                 "spot_min_usd": spot_min,
                 "spot_median_usd": spot_median,
-                "vast_available_gpus": avail_gpus,
                 "runpod_secure_usd": rp_secure,
                 "runpod_stock_status": rp.get("stock_status") or "N/A",
                 "poc_providers": int(poc.get("od_providers") or 0),
@@ -474,13 +465,15 @@ def upsert_timeseries(
                     )
 
     frames = []
-    if CSV_PATH.exists():
-        frames.append(pd.read_csv(CSV_PATH))
+    # Backfill comes FIRST so existing detailed daily rows always take precedence over sparse PoC backfill
     if backfill_rows:
         frames.append(pd.DataFrame(backfill_rows))
+    if CSV_PATH.exists():
+        frames.append(pd.read_csv(CSV_PATH))
     frames.append(pd.DataFrame(new_records))
 
     combined = pd.concat(frames, ignore_index=True)
+    combined = combined.drop(columns=["vast_available_gpus"], errors="ignore")
     combined["date"] = pd.to_datetime(combined["date"]).dt.strftime("%Y-%m-%d")
     combined = combined.drop_duplicates(subset=["date", "gpu_model"], keep="last")
     combined = combined.sort_values(["date", "gpu_model"]).reset_index(drop=True)
@@ -544,9 +537,51 @@ def upsert_timeseries(
     return combined
 
 
-def _active_models_for_date(df: pd.DataFrame, target_date: str) -> List[str]:
+def _load_silicon_df(sd_df: Optional[pd.DataFrame] = None) -> pd.DataFrame:
+    if sd_df is not None:
+        return sd_df
+    if SD_CSV_PATH.exists():
+        try:
+            loaded = pd.read_csv(SD_CSV_PATH, encoding="utf-8-sig")
+            if not loaded.empty:
+                return loaded
+        except Exception as exc:
+            print(f"[SiliconData] load warning: {exc}")
+    return pd.DataFrame()
+
+
+def _get_sd_latest_summary(sd_df: pd.DataFrame) -> pd.DataFrame:
+    if sd_df is None or sd_df.empty:
+        return pd.DataFrame()
+    latest = sd_df.sort_values("date").groupby("index_key", as_index=False).last()
+    order_map = {k: i for i, k in enumerate(SD_INDEX_ORDER)}
+    latest["_order"] = latest["index_key"].map(lambda x: order_map.get(x, 999))
+    return latest.sort_values("_order").drop(columns=["_order"]).reset_index(drop=True)
+
+
+def _fmt_sd_price(val: Any, unit: str) -> str:
+    if val is None or pd.isna(val):
+        return "—"
+    v = float(val)
+    if "token" in (unit or "").lower():
+        return f"${v:.4f}"
+    return f"${v:.2f}"
+
+
+def _fmt_sd_pct(val: Any) -> str:
+    if val is None or pd.isna(val):
+        return "—"
+    v = round(float(val), 1)
+    if v == 0.0:
+        return "0.0%"
+    sign = "+" if v > 0 else ""
+    return f"{sign}{v:.1f}%"
+
+
+def _active_chart_models_for_date(df: pd.DataFrame, target_date: str) -> List[str]:
     present = set(df[df["date"] == target_date]["gpu_model"].dropna().tolist())
-    return [m for m in TARGET_MODELS if m in CORE_MODELS or m in present]
+    extra_watch = [m for m in WATCH_MODELS if m in present and m not in CHART_CORE_MODELS]
+    return CHART_CORE_MODELS + extra_watch
 
 
 def generate_daily_charts(
@@ -554,12 +589,14 @@ def generate_daily_charts(
     external_history: Optional[Dict[str, Dict[str, float]]] = None,
     days: int = 30,
     target_date: Optional[str] = None,
+    sd_df: Optional[pd.DataFrame] = None,
 ) -> Path:
-    """Render minimalist dark-mode daily area/line charts (Silicon Data style)."""
+    """Render minimalist dark-mode 2x3 overlay chart: Silicon Data Neo-Cloud vs Price of Compute."""
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     external_history = external_history or {}
+    sd_data = _load_silicon_df(sd_df)
     ref_date = target_date or str(df["date"].max())
-    plot_models = _active_models_for_date(df, ref_date)
+    plot_models = _active_chart_models_for_date(df, ref_date)
 
     bg_outer = "#0D1017"
     bg_panel = "#12161F"
@@ -567,15 +604,18 @@ def generate_daily_charts(
     grid_col = "#242B38"
     text_main = "#F1F5F9"
     text_muted = "#94A3B8"
-    line_col = "#64D2FF"
+    sd_col = "#64D2FF"
+    poc_col = "#F59E0B"
 
     ncols = 3
     nrows = math.ceil(len(plot_models) / ncols)
-    fig, axes = plt.subplots(nrows, ncols, figsize=(14, 4.25 * nrows), dpi=180)
+    fig, axes = plt.subplots(nrows, ncols, figsize=(14.5, 4.35 * nrows), dpi=180)
     fig.patch.set_facecolor(bg_outer)
     axes_flat = np.array(axes).flatten()
 
-    cmap = LinearSegmentedColormap.from_list("cyan_fade", [(0.39, 0.82, 1.0, 0.0), (0.39, 0.82, 1.0, 0.24)])
+    cmap = LinearSegmentedColormap.from_list("cyan_fade", [(0.39, 0.82, 1.0, 0.0), (0.39, 0.82, 1.0, 0.22)])
+
+    today_ref = df[df["date"] == ref_date]
 
     for idx, ax in enumerate(axes_flat):
         if idx >= len(plot_models):
@@ -590,28 +630,71 @@ def generate_daily_charts(
         ax.spines["top"].set_visible(False)
         ax.spines["right"].set_visible(False)
 
-        series_map: Dict[str, float] = {}
+        poc_map: Dict[str, float] = {}
         for d_str, val in external_history.get(model, {}).items():
-            series_map[d_str] = float(val)
+            poc_map[d_str] = float(val)
+        sub_poc = df[df["gpu_model"] == model].dropna(subset=["ondemand_median_usd"])
+        for _, r in sub_poc.iterrows():
+            poc_map[str(r["date"])[:10]] = float(r["ondemand_median_usd"])
 
-        sub = df[df["gpu_model"] == model].dropna(subset=["ondemand_median_usd"])
-        for _, r in sub.iterrows():
-            series_map[str(r["date"])[:10]] = float(r["ondemand_median_usd"])
+        sd_map: Dict[str, float] = {}
+        sd_key = SD_NEO_MAP.get(model)
+        if sd_key and not sd_data.empty:
+            sub_sd = sd_data[sd_data["index_key"] == sd_key].dropna(subset=["price_usd"])
+            for _, r in sub_sd.iterrows():
+                sd_map[str(r["date"])[:10]] = float(r["price_usd"])
 
-        if series_map:
-            dates_sorted = sorted(series_map.keys())[-days:]
-            x_dt = pd.to_datetime(dates_sorted)
-            y_vals = np.array([series_map[d] for d in dates_sorted], dtype=float)
+        all_dates = sorted(set(poc_map.keys()) | set(sd_map.keys()))[-days:]
+        combined_vals: List[float] = []
+        sd_last: Optional[float] = None
+        poc_last: Optional[float] = None
 
-            ax.plot(x_dt, y_vals, color=line_col, linewidth=1.8, zorder=3)
-            y_min, y_max = float(y_vals.min()), float(y_vals.max())
-            pad = max((y_max - y_min) * 0.25, 0.25)
-            y_bot = max(0.0, y_min - pad)
-            y_top = y_max + pad
+        sd_dates = [d for d in all_dates if d in sd_map]
+        poc_dates = [d for d in all_dates if d in poc_map]
 
-            z = np.linspace(0, 1, 100).reshape(-1, 1)
-            x_num = mdates.date2num(x_dt)
-            if len(x_num) > 1:
+        sd_handle = None
+        poc_handle = None
+
+        if poc_dates:
+            x_poc = pd.to_datetime(poc_dates)
+            y_poc = np.array([poc_map[d] for d in poc_dates], dtype=float)
+            poc_last = float(y_poc[-1])
+            combined_vals.extend(y_poc.tolist())
+            (poc_handle,) = ax.plot(
+                x_poc,
+                y_poc,
+                color=poc_col,
+                linewidth=1.6,
+                linestyle="--",
+                alpha=0.92,
+                label=f"PoC On-Demand (${poc_last:.2f})",
+                zorder=3,
+            )
+
+        if sd_dates:
+            x_sd = pd.to_datetime(sd_dates)
+            y_sd = np.array([sd_map[d] for d in sd_dates], dtype=float)
+            sd_last = float(y_sd[-1])
+            combined_vals.extend(y_sd.tolist())
+            (sd_handle,) = ax.plot(
+                x_sd,
+                y_sd,
+                color=sd_col,
+                linewidth=2.0,
+                label=f"SD Neo-Cloud (${sd_last:.2f})",
+                zorder=4,
+            )
+
+        if combined_vals:
+            y_min, y_max = min(combined_vals), max(combined_vals)
+            y_span = max(y_max - y_min, 0.25)
+            y_bot = max(0.0, y_min - max(y_span * 0.22, 0.20))
+            y_top = y_max + max(y_span * 0.45, 0.35)
+
+            if sd_dates and len(sd_dates) > 1:
+                x_num = mdates.date2num(pd.to_datetime(sd_dates))
+                y_sd = np.array([sd_map[d] for d in sd_dates], dtype=float)
+                z = np.linspace(0, 1, 100).reshape(-1, 1)
                 im = ax.imshow(
                     z,
                     aspect="auto",
@@ -620,42 +703,76 @@ def generate_daily_charts(
                     extent=[x_num[0], x_num[-1], y_bot, y_top],
                     zorder=1,
                 )
-                poly = ax.fill_between(x_dt, y_bot, y_vals, facecolor="none", edgecolor="none", zorder=2)
+                poly = ax.fill_between(pd.to_datetime(sd_dates), y_bot, y_sd, facecolor="none", edgecolor="none", zorder=2)
                 im.set_clip_path(poly.get_paths()[0], transform=ax.transData)
-            else:
-                ax.scatter(x_dt, y_vals, color=line_col, s=28, zorder=4)
+            elif sd_dates:
+                ax.scatter(pd.to_datetime(sd_dates), [sd_map[sd_dates[0]]], color=sd_col, s=28, zorder=5)
 
             ax.set_ylim(y_bot, y_top)
+            x_all_dt = pd.to_datetime(all_dates)
             ax.xaxis.set_major_formatter(mdates.DateFormatter("%m-%d"))
-            if len(x_dt) >= 12:
-                ax.xaxis.set_major_locator(mdates.DayLocator(interval=5))
+            if len(x_all_dt) >= 12:
+                ax.xaxis.set_major_locator(mdates.DayLocator(interval=6))
             else:
-                ax.set_xticks(x_dt)
-            ax.set_title(f"{model}  (${y_vals[-1]:.2f}/hr)", loc="left", color=text_main, fontsize=11, fontweight="bold", pad=8)
+                ax.set_xticks(x_all_dt)
+
+            ax.set_title(model, loc="left", color=text_main, fontsize=11, fontweight="bold", pad=8)
+
+            handles = [h for h in (sd_handle, poc_handle) if h is not None]
+            if handles:
+                ax.legend(
+                    handles=handles,
+                    loc="upper right",
+                    frameon=True,
+                    facecolor="#161B26",
+                    edgecolor=border_col,
+                    labelcolor=text_main,
+                    fontsize=8.0,
+                    handlelength=1.8,
+                    borderpad=0.45,
+                    labelspacing=0.35,
+                )
+
+            # Spot badge placed cleanly inside top-left of axis
+            spot_rows = today_ref[today_ref["gpu_model"] == model]
+            if not spot_rows.empty and pd.notna(spot_rows.iloc[-1].get("spot_median_usd")):
+                spot_val = float(spot_rows.iloc[-1]["spot_median_usd"])
+                ax.text(
+                    0.03,
+                    0.93,
+                    f"Spot ${spot_val:.2f}",
+                    transform=ax.transAxes,
+                    color="#CBD5E1",
+                    fontsize=8.2,
+                    va="top",
+                    ha="left",
+                    bbox=dict(boxstyle="round,pad=0.22", facecolor="#1A2230", edgecolor="#2E3748", linewidth=0.7),
+                    zorder=5,
+                )
         else:
-            ax.set_title(f"{model}  (No data)", loc="left", color=text_muted, fontsize=11, pad=8)
+            ax.set_title(f"{model}  (No data)", loc="left", color=text_muted, fontsize=10.5, pad=8)
 
         ax.yaxis.set_major_formatter("${x:.2f}")
         ax.tick_params(colors=text_muted, labelsize=8.5)
         ax.grid(True, linestyle="--", alpha=0.55, color=grid_col, linewidth=0.7)
 
     fig.suptitle(
-        "AI GPU Daily Rental Price Trend (30D On-Demand Median, USD/GPU/hr)",
+        "AI GPU Daily Rental Price Trend (30D: Silicon Data Neo-Cloud vs Price of Compute)",
         color=text_main,
-        fontsize=14,
+        fontsize=13.5,
         fontweight="bold",
-        x=0.03,
+        x=0.025,
         ha="left",
-        y=0.97,
+        y=0.968,
     )
     fig.text(
-        0.03,
+        0.025,
         0.015,
-        "Source: Vast.ai, RunPod, Price of Compute · Auto-updated daily (Watchlist: GB200, VR200)",
+        "Source: Silicon Data (Neo-Cloud), Price of Compute, RunPod · Auto-updated daily",
         color=text_muted,
         fontsize=8.5,
     )
-    plt.tight_layout(rect=[0.01, 0.035, 0.99, 0.94])
+    plt.tight_layout(rect=[0.01, 0.035, 0.99, 0.935])
     add_chart_credit(fig, footer_y=0.015)
     plt.savefig(CHART_PATH, dpi=180, facecolor=bg_outer)
     plt.close(fig)
@@ -682,7 +799,22 @@ def fmt_delta(usd_val: Any, pct_val: Any) -> str:
     return " ".join(parts)
 
 
-def generate_markdown_report(df: pd.DataFrame, target_date: str) -> str:
+def _build_spread_summary_line(sd_latest: pd.DataFrame) -> Optional[str]:
+    if sd_latest.empty:
+        return None
+    by_key = {r["index_key"]: float(r["price_usd"]) for _, r in sd_latest.iterrows() if pd.notna(r["price_usd"])}
+    parts = []
+    for label, neo_k, hs_k in [("H100", "h100-neo", "h100-hs"), ("A100", "a100-neo", "a100-hs")]:
+        if neo_k in by_key and hs_k in by_key and by_key[neo_k] > 0 and by_key[hs_k] > 0:
+            neo, hs = by_key[neo_k], by_key[hs_k]
+            diff = neo - hs
+            pct = (diff / hs) * 100
+            ratio = hs / neo
+            parts.append(f"**{label}**: -\\${abs(diff):.2f} ({pct:.1f}%, {ratio:.2f}x)".replace("\\$", "$"))
+    return " · ".join(parts) if parts else None
+
+
+def generate_markdown_report(df: pd.DataFrame, target_date: str, sd_df: Optional[pd.DataFrame] = None) -> str:
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     today_df = df[df["date"] == target_date].copy()
 
@@ -695,16 +827,13 @@ def generate_markdown_report(df: pd.DataFrame, target_date: str) -> str:
         "",
         f"*{REPORT_CREDIT}*",
         "",
-        "단위: USD / GPU / hour · 소스: Vast.ai, RunPod, Price of Compute",
+        "단위: USD / GPU / hour · 소스: Silicon Data, Price of Compute, RunPod",
         "",
-        "| GPU 모델 | 온디맨드 최저 | 온디맨드 중간값 | 스팟 최저 | 스팟 중간값 | 전일 대비 (1D) | 1주일 대비 (7D) | 한달 대비 (30D) | Vast.ai 가용량 | RunPod 정가 |",
-        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+        "| GPU 모델 | 온디맨드 최저 | 온디맨드 중간값 | 스팟 최저 | 스팟 중간값 | 전일 대비 (1D) | 1주일 대비 (7D) | 한달 대비 (30D) | RunPod 정가 |",
+        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
 
-    total_vast = 0
     for _, r in today_df.iterrows():
-        avail = int(r["vast_available_gpus"]) if pd.notna(r["vast_available_gpus"]) else 0
-        total_vast += avail
         lines.append(
             f"| **{r['gpu_model']}** "
             f"| {fmt_usd(r['ondemand_min_usd'])} "
@@ -714,17 +843,39 @@ def generate_markdown_report(df: pd.DataFrame, target_date: str) -> str:
             f"| {fmt_delta(r.get('dod_change_usd'), r.get('dod_change_pct'))} "
             f"| {fmt_delta(r.get('wow_7d_change_usd'), r.get('wow_7d_change_pct'))} "
             f"| {fmt_delta(r.get('mom_30d_change_usd'), r.get('mom_30d_change_pct'))} "
-            f"| {avail:,} GPUs "
             f"| {fmt_usd(r.get('runpod_secure_usd'))} |"
         )
 
     lines.extend(
         [
             "",
-            f"- **총 오픈 마켓플레이스(Vast.ai) 가용 물량:** {total_vast:,} GPUs",
             f"- **생성 시각:** {datetime.now(KST).strftime('%Y-%m-%d %H:%M:%S KST')}",
         ]
     )
+
+    sd_data = _load_silicon_df(sd_df)
+    sd_latest = _get_sd_latest_summary(sd_data)
+    if not sd_latest.empty:
+        lines.extend(
+            [
+                "",
+                "## Silicon Data 기관 벤치마크 요약 (Neo-Cloud · Hyperscaler · LLM Token)",
+                "",
+                "| 구분 | 지수 (티커) | 최신가 | 1W | 4W | 기준일 |",
+                "| :--- | :--- | :---: | :---: | :---: | :---: |",
+            ]
+        )
+        for _, r in sd_latest.iterrows():
+            cat_label = SD_CATEGORY_LABELS.get(str(r.get("category", "")), str(r.get("category", "")))
+            ticker = str(r.get("ticker") or "").strip()
+            name_disp = f"**{r['index_name']}** (`{ticker}`)" if ticker and ticker.lower() != "nan" else f"**{r['index_name']}**"
+            price_str = _fmt_sd_price(r.get("price_usd"), str(r.get("unit", "")))
+            lines.append(
+                f"| {cat_label} | {name_disp} | {price_str} | {_fmt_sd_pct(r.get('chg_1w_pct'))} | {_fmt_sd_pct(r.get('chg_4w_pct'))} | {r['date']} |"
+            )
+        spread_line = _build_spread_summary_line(sd_latest)
+        if spread_line:
+            lines.extend(["", f"- **Hyperscaler 대비 Neo-Cloud 할인율(스프레드):** {spread_line}"])
 
     report_text = "\n".join(lines) + "\n"
     (REPORTS_DIR / f"daily_report_{target_date}.md").write_text(report_text, encoding="utf-8")
@@ -732,7 +883,7 @@ def generate_markdown_report(df: pd.DataFrame, target_date: str) -> str:
     return report_text
 
 
-def send_telegram_briefing(df: pd.DataFrame, target_date: str) -> None:
+def send_telegram_briefing(df: pd.DataFrame, target_date: str, sd_df: Optional[pd.DataFrame] = None) -> None:
     token = (os.getenv("TELEGRAM_BOT_TOKEN") or "").strip()
     chat_id = (os.getenv("TELEGRAM_CHAT_ID") or "").strip()
     if not token or not chat_id:
@@ -748,15 +899,33 @@ def send_telegram_briefing(df: pd.DataFrame, target_date: str) -> None:
         f"<i>{REPORT_CREDIT}</i>\n",
     ]
     for _, r in today_df.iterrows():
-        avail = int(r["vast_available_gpus"]) if pd.notna(r["vast_available_gpus"]) else 0
         badge = "🆕 " if r["gpu_model"] in WATCH_MODELS else ""
         msg_lines.append(
             f"• {badge}<b>{r['gpu_model']}</b>: 중간값 {fmt_usd(r['ondemand_median_usd'])} "
             f"(최저 {fmt_usd(r['ondemand_min_usd'])} | 스팟 {fmt_usd(r['spot_median_usd'])})\n"
             f"  └ 1D: {fmt_delta(r.get('dod_change_usd'), r.get('dod_change_pct'))} | "
             f"7D: {fmt_delta(r.get('wow_7d_change_usd'), r.get('wow_7d_change_pct'))} | "
-            f"30D: {fmt_delta(r.get('mom_30d_change_usd'), r.get('mom_30d_change_pct'))} · 가용 {avail:,}대"
+            f"30D: {fmt_delta(r.get('mom_30d_change_usd'), r.get('mom_30d_change_pct'))}"
         )
+
+    sd_data = _load_silicon_df(sd_df)
+    sd_latest = _get_sd_latest_summary(sd_data)
+    if not sd_latest.empty:
+        by_k = {r["index_key"]: r for _, r in sd_latest.iterrows()}
+        sd_lines = ["", "🏦 <b>Silicon Data 기관 벤치마크</b>"]
+        if "h100-neo" in by_k and "h100-hs" in by_k:
+            neo = float(by_k["h100-neo"]["price_usd"])
+            hs = float(by_k["h100-hs"]["price_usd"])
+            disc = (neo - hs) / hs * 100 if hs > 0 else 0.0
+            sd_lines.append(f"• SD H100 Neo <b>${neo:.2f}</b> vs HS <b>${hs:.2f}</b> ({disc:.1f}%)")
+        if "mi300x-neo" in by_k:
+            mi = float(by_k["mi300x-neo"]["price_usd"])
+            sd_lines.append(f"• AMD MI300X <b>${mi:.2f}</b> (4W {_fmt_sd_pct(by_k['mi300x-neo'].get('chg_4w_pct'))})")
+        if "expenditure" in by_k:
+            tok = float(by_k["expenditure"]["price_usd"])
+            sd_lines.append(f"• LLM Token (SDLLMTK) <b>${tok:.2f}</b>/M (4W {_fmt_sd_pct(by_k['expenditure'].get('chg_4w_pct'))})")
+        msg_lines.extend(sd_lines)
+
     text = "\n".join(msg_lines)
     resp = requests.post(
         f"https://api.telegram.org/bot{token}/sendMessage",
@@ -768,11 +937,20 @@ def send_telegram_briefing(df: pd.DataFrame, target_date: str) -> None:
         with open(CHART_PATH, "rb") as img_f:
             p_resp = requests.post(
                 f"https://api.telegram.org/bot{token}/sendPhoto",
-                data={"chat_id": chat_id, "caption": f"📈 AI GPU 30일 임대가격 추이 ({target_date})\n{REPORT_CREDIT}"},
+                data={"chat_id": chat_id, "caption": f"📈 AI GPU 30일 임대가격 추이 (SD vs PoC, {target_date})\n{REPORT_CREDIT}"},
                 files={"photo": img_f},
                 timeout=30,
             )
             p_resp.raise_for_status()
+    if SPREAD_CHART_PATH.exists():
+        with open(SPREAD_CHART_PATH, "rb") as img_f:
+            p2_resp = requests.post(
+                f"https://api.telegram.org/bot{token}/sendPhoto",
+                data={"chat_id": chat_id, "caption": f"📊 Hyperscaler vs Neo-Cloud 스프레드 & LLM 토큰 지수 ({target_date})\n{REPORT_CREDIT}"},
+                files={"photo": img_f},
+                timeout=30,
+            )
+            p2_resp.raise_for_status()
     print("[Telegram] Briefing sent successfully.")
 
 
@@ -797,10 +975,11 @@ def main() -> None:
         records, ext_hist = aggregate_daily_records(today_str)
         df = upsert_timeseries(records, ext_hist, backfill_days=30)
 
-    generate_daily_charts(df, ext_hist, target_date=target_date)
-    report = generate_markdown_report(df, target_date)
+    sd_df = _load_silicon_df()
+    generate_daily_charts(df, ext_hist, target_date=target_date, sd_df=sd_df)
+    report = generate_markdown_report(df, target_date, sd_df=sd_df)
     print(report)
-    send_telegram_briefing(df, target_date)
+    send_telegram_briefing(df, target_date, sd_df=sd_df)
 
 
 if __name__ == "__main__":

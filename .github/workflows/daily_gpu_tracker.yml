@@ -30,6 +30,7 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GITHUB_EVENT_NAME: ${{ github.event_name }}
         run: |
+          python silicon_data_tracker.py
           python main.py
           python arr_tracker.py
           python memory_tracker.py

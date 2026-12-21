@@ -15,7 +15,7 @@ import os
 import re
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from bs4 import BeautifulSoup
 import matplotlib
@@ -36,7 +36,12 @@ REPORTS_DIR = BASE_DIR / "reports"
 
 CSV_PATH = DATA_DIR / "memory_prices_daily.csv"
 JSON_PATH = DATA_DIR / "memory_prices_daily.json"
+REF_CSV_PATH = DATA_DIR / "memory_reference_daily.csv"
+REF_JSON_PATH = DATA_DIR / "memory_reference_daily.json"
 CHART_PATH = REPORTS_DIR / "memory_daily_trends.png"
+
+MEMORYINDEX_URL = "https://memoryindex.io/api/public/v1/prices"
+MEMORYINDEX_REF_IDS = ["hbm3-24", "hbm3e-36", "hbm4-48", "ddr5-rdimm-64", "essd-30t"]
 
 DRAMEXCHANGE_URL = "https://www.dramexchange.com/"
 TRENDFORCE_DRAM_URL = "https://www.trendforce.com/price/dram/dram_contract"
@@ -335,7 +340,109 @@ def _fmt_pct(val: Optional[float]) -> str:
     return f"{sign}{val:.2f}%"
 
 
-def generate_markdown_report(df: pd.DataFrame, target_date: str) -> str:
+def fetch_memoryindex_reference(timeout: int = 15) -> List[Dict[str, Any]]:
+    """Fetch 5 non-overlapping AI/enterprise reference items from MemoryIndex free slice (never fatal)."""
+    try:
+        resp = requests.get(MEMORYINDEX_URL, headers=HEADERS, timeout=timeout)
+        resp.raise_for_status()
+        payload = resp.json()
+        by_id = {
+            str(item.get("id")): item
+            for item in payload.get("memory", [])
+            if isinstance(item, dict) and item.get("id")
+        }
+        items: List[Dict[str, Any]] = []
+        for ref_id in MEMORYINDEX_REF_IDS:
+            raw = by_id.get(ref_id)
+            if not raw:
+                continue
+            items.append(
+                {
+                    "id": ref_id,
+                    "ticker": str(raw.get("ticker") or ref_id),
+                    "name": str(raw.get("name") or ref_id),
+                    "segment": str(raw.get("segment") or ""),
+                    "unit": str(raw.get("unit") or ""),
+                    "spot_usd": float(raw["spot_usd"]) if raw.get("spot_usd") is not None else None,
+                    "basis": str(raw.get("basis") or ""),
+                    "as_of": str(raw.get("as_of") or ""),
+                    "source": str(raw.get("source") or ""),
+                }
+            )
+        print(f"[MemoryIndex] Fetched {len(items)}/{len(MEMORYINDEX_REF_IDS)} reference items.")
+        return items
+    except Exception as exc:
+        print(f"[MemoryIndex] warning (skipping reference block): {exc}")
+        return []
+
+
+def upsert_memory_reference(
+    today_str: str, items: List[Dict[str, Any]]
+) -> Tuple[pd.DataFrame, Dict[str, bool]]:
+    """Stack daily reference items into separate CSV/JSON and detect as_of updates."""
+    ref_cols = ["date", "id", "ticker", "name", "segment", "unit", "spot_usd", "basis", "as_of", "source"]
+    existing = pd.DataFrame(columns=ref_cols)
+    if REF_CSV_PATH.exists():
+        try:
+            existing = pd.read_csv(REF_CSV_PATH, encoding="utf-8-sig")
+            existing["date"] = pd.to_datetime(existing["date"]).dt.strftime("%Y-%m-%d")
+        except Exception as exc:
+            print(f"[MemoryIndex] existing CSV read warning: {exc}")
+            existing = pd.DataFrame(columns=ref_cols)
+
+    if not items:
+        return existing, {}
+
+    updated_map: Dict[str, bool] = {}
+    new_rows: List[Dict[str, Any]] = []
+    prior_all = existing[existing["date"] < today_str] if not existing.empty else pd.DataFrame(columns=ref_cols)
+
+    for item in items:
+        ref_id = item["id"]
+        cur_as_of = str(item.get("as_of") or "")
+        is_updated = False
+        if not prior_all.empty:
+            prev_sub = prior_all[prior_all["id"] == ref_id].sort_values("date")
+            if not prev_sub.empty:
+                prev_as_of = str(prev_sub.iloc[-1].get("as_of") or "")
+                if prev_as_of and cur_as_of and prev_as_of != cur_as_of:
+                    is_updated = True
+        updated_map[ref_id] = is_updated
+        new_rows.append({"date": today_str, **item})
+
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    new_df = pd.DataFrame(new_rows, columns=ref_cols)
+    frames = [f for f in (existing, new_df) if not f.empty]
+    combined = pd.concat(frames, ignore_index=True)
+    combined["date"] = pd.to_datetime(combined["date"]).dt.strftime("%Y-%m-%d")
+    combined = combined.drop_duplicates(subset=["date", "id"], keep="last")
+    combined = combined.sort_values(["date", "id"]).reset_index(drop=True)
+    combined = combined[ref_cols]
+
+    combined.to_csv(REF_CSV_PATH, index=False, encoding="utf-8-sig")
+    combined.to_json(REF_JSON_PATH, orient="records", indent=2, force_ascii=False)
+    return combined, updated_map
+
+
+def _select_ref_rows(ref_df: Optional[pd.DataFrame], target_date: str) -> pd.DataFrame:
+    if ref_df is None or ref_df.empty:
+        return pd.DataFrame()
+    sub = ref_df[ref_df["date"] == target_date]
+    if sub.empty:
+        latest_date = str(ref_df["date"].max())
+        sub = ref_df[ref_df["date"] == latest_date]
+    order_map = {k: i for i, k in enumerate(MEMORYINDEX_REF_IDS)}
+    sub = sub.copy()
+    sub["_order"] = sub["id"].map(lambda x: order_map.get(x, 999))
+    return sub.sort_values("_order").drop(columns=["_order"])
+
+
+def generate_markdown_report(
+    df: pd.DataFrame,
+    target_date: str,
+    ref_df: Optional[pd.DataFrame] = None,
+    ref_updated: Optional[Dict[str, bool]] = None,
+) -> str:
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     row = df[df["date"] == target_date].iloc[-1]
 
@@ -358,13 +465,40 @@ def generate_markdown_report(df: pd.DataFrame, target_date: str) -> str:
         lines.append(f"| **{item}** | {val_str} | {_fmt_pct(d1)} | {_fmt_pct(d7)} |")
 
     lines.extend(["", f"- **누적 일수:** {len(df)}일", f"- **생성 시각:** {datetime.now(KST).strftime('%Y-%m-%d %H:%M:%S KST')}"])
+
+    ref_sub = _select_ref_rows(ref_df, target_date)
+    if not ref_sub.empty:
+        upd_map = ref_updated or {}
+        lines.extend(
+            [
+                "",
+                "## 📌 참고 지표: AI 메모리 추정치 (MemoryIndex · 비실시간/추정)",
+                "",
+                "※ 공개 거래시장이 없는 HBM·eSSD·64GB RDIMM의 보도/추정/파생 참고치이며 실시간 체결가가 아닙니다(`as_of` 기준일 변동 시 `🆕` 표시).",
+                "",
+                "| 품목 | 참고가 (USD) | 단위 | 구분 | 기준일 (`as_of`) | 비고 |",
+                "| :--- | :---: | :---: | :---: | :---: | :--- |",
+            ]
+        )
+        for _, rr in ref_sub.iterrows():
+            price_str = f"${float(rr['spot_usd']):,.2f}" if pd.notna(rr.get("spot_usd")) else "—"
+            note = "🆕 기준일 갱신" if upd_map.get(str(rr["id"])) else "—"
+            lines.append(
+                f"| **{rr['name']}** (`{rr['ticker']}`) | {price_str} | {rr['unit']} | {rr['basis']} | {rr['as_of']} | {note} |"
+            )
+
     text = "\n".join(lines) + "\n"
     (REPORTS_DIR / f"memory_report_{target_date}.md").write_text(text, encoding="utf-8")
     (REPORTS_DIR / "memory_latest_report.md").write_text(text, encoding="utf-8")
     return text
 
 
-def send_telegram_briefing(df: pd.DataFrame, target_date: str) -> None:
+def send_telegram_briefing(
+    df: pd.DataFrame,
+    target_date: str,
+    ref_df: Optional[pd.DataFrame] = None,
+    ref_updated: Optional[Dict[str, bool]] = None,
+) -> None:
     token = (os.getenv("TELEGRAM_BOT_TOKEN") or "").strip()
     chat_id = (os.getenv("TELEGRAM_CHAT_ID") or "").strip()
     if not token or not chat_id:
@@ -382,6 +516,18 @@ def send_telegram_briefing(df: pd.DataFrame, target_date: str) -> None:
             continue
         d1 = _calc_pct_change(df, item, 1)
         msg_lines.append(f"• <b>{item}</b>: ${float(val):,.3f} (1D: {_fmt_pct(d1)})")
+
+    ref_sub = _select_ref_rows(ref_df, target_date)
+    if not ref_sub.empty:
+        upd_map = ref_updated or {}
+        msg_lines.extend(["", "📌 <b>참고: AI 메모리 추정치 (MemoryIndex)</b>"])
+        for _, rr in ref_sub.iterrows():
+            if pd.isna(rr.get("spot_usd")):
+                continue
+            badge = " 🆕" if upd_map.get(str(rr["id"])) else ""
+            msg_lines.append(
+                f"• <b>{rr['ticker']}</b>: ${float(rr['spot_usd']):,.2f} ({rr['basis']}, {rr['as_of']}){badge}"
+            )
 
     text = "\n".join(msg_lines)
     resp = requests.post(
@@ -409,18 +555,21 @@ def main() -> None:
     args = parser.parse_args()
 
     today_str = datetime.now(KST).strftime("%Y-%m-%d")
+    ref_items: List[Dict[str, Any]] = []
     if args.seed_file:
         seed = json.loads(Path(args.seed_file).read_text(encoding="utf-8"))
         today_str = seed.get("date", today_str)
         prices = {k: v for k, v in seed.items() if k != "date"}
     else:
         prices = fetch_dramexchange_prices()
+        ref_items = fetch_memoryindex_reference()
 
     df = upsert_memory_timeseries(today_str, prices)
+    ref_df, ref_updated = upsert_memory_reference(today_str, ref_items)
     generate_memory_chart(df)
-    report = generate_markdown_report(df, today_str)
+    report = generate_markdown_report(df, today_str, ref_df=ref_df, ref_updated=ref_updated)
     print(report)
-    send_telegram_briefing(df, today_str)
+    send_telegram_briefing(df, today_str, ref_df=ref_df, ref_updated=ref_updated)
 
 
 if __name__ == "__main__":
