@@ -39,6 +39,23 @@ JSON_PATH = DATA_DIR / "memory_prices_daily.json"
 CHART_PATH = REPORTS_DIR / "memory_daily_trends.png"
 
 DRAMEXCHANGE_URL = "https://www.dramexchange.com/"
+TRENDFORCE_DRAM_URL = "https://www.trendforce.com/price/dram/dram_contract"
+TRENDFORCE_FLASH_URL = "https://www.trendforce.com/price/flash/flash_contract"
+
+PRICE_SOURCES: List[Tuple[str, str]] = [
+    ("TrendForce DRAM", TRENDFORCE_DRAM_URL),
+    ("TrendForce NAND", TRENDFORCE_FLASH_URL),
+    ("DRAMeXchange", DRAMEXCHANGE_URL),
+]
+
+AVG_HEADERS = {
+    "session average",
+    "session avg.",
+    "session avg",
+    "average",
+    "avg.",
+    "avg",
+}
 HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -60,7 +77,7 @@ TRACKED_ITEMS: List[Tuple[str, List[str]]] = [
     ("SLC 2Gb", ["SLC 2Gb 256MBx8"]),
     ("MLC 64Gb", ["MLC 64Gb 8GBx8"]),
     ("MLC 32Gb", ["MLC 32Gb 4GBx8"]),
-    ("DDR4 8Gb", ["512Gb TLC"]),
+    ("512Gb TLC Wafer", ["512Gb TLC"]),
     ("256Gb TLC Wafer", ["256Gb TLC"]),
     ("DDR5 8GB Contract", ["DDR5 8GB SO-DIMM"]),
     ("DDR4 16GB Contract", ["DDR4 16GB SO-DIMM"]),
@@ -101,14 +118,14 @@ def _match_item_key(raw_name: str) -> Optional[str]:
     return None
 
 
-def fetch_dramexchange_prices(timeout: int = 25) -> Dict[str, float]:
-    """Parse free public spot and contract prices from DRAMeXchange homepage."""
-    resp = requests.get(DRAMEXCHANGE_URL, headers=HEADERS, timeout=timeout)
-    resp.raise_for_status()
-    soup = BeautifulSoup(resp.text, "html.parser")
+def _parse_price_tables(html: str, extracted: Dict[str, float]) -> None:
+    """Parse leaf HTML price tables into extracted dict using exact average header matching."""
+    soup = BeautifulSoup(html, "html.parser")
 
-    extracted: Dict[str, float] = {}
     for table in soup.find_all("table"):
+        # Skip non-leaf wrapper tables so outer layout tables never pollute avg_col_idx
+        if table.find("table"):
+            continue
         rows = table.find_all("tr")
         if not rows:
             continue
@@ -119,11 +136,10 @@ def fetch_dramexchange_prices(timeout: int = 25) -> Dict[str, float]:
             if not cells:
                 continue
 
-            # Detect header row to locate Session Avg. or Avg. column
-            cells_lower = [c.lower() for c in cells]
-            if any("session avg" in c or c == "avg." or c == "avg" for c in cells_lower):
+            cells_lower = [" ".join(c.lower().split()) for c in cells]
+            if any(h in AVG_HEADERS for h in cells_lower):
                 for idx, h in enumerate(cells_lower):
-                    if "session avg" in h or h in ("avg.", "avg"):
+                    if h in AVG_HEADERS:
                         avg_col_idx = idx
                         break
                 continue
@@ -141,15 +157,32 @@ def fetch_dramexchange_prices(timeout: int = 25) -> Dict[str, float]:
 
             # Fallback heuristic by column count if header wasn't matched
             if val is None:
-                if len(cells) >= 7:
-                    val = _parse_float(cells[5])  # Session Avg.
+                if len(cells) >= 8:
+                    val = _parse_float(cells[5])  # Spot Session Avg.
                 elif len(cells) >= 4:
                     val = _parse_float(cells[3])  # Contract Avg.
 
             if val is not None:
                 extracted[item_key] = round(val, 3)
 
-    print(f"[DRAMeXchange] Extracted {len(extracted)}/{len(TRACKED_ITEMS)} memory price items.")
+
+def fetch_dramexchange_prices(timeout: int = 25) -> Dict[str, float]:
+    """Parse free public spot and contract prices from TrendForce and DRAMeXchange."""
+    extracted: Dict[str, float] = {}
+    for source_name, url in PRICE_SOURCES:
+        if len(extracted) == len(TRACKED_ITEMS):
+            break
+        try:
+            resp = requests.get(url, headers=HEADERS, timeout=timeout)
+            resp.raise_for_status()
+            _parse_price_tables(resp.text, extracted)
+        except Exception as exc:
+            print(f"[{source_name}] warning: {exc}")
+
+    if not extracted:
+        raise RuntimeError("Failed to extract any memory prices from TrendForce/DRAMeXchange.")
+
+    print(f"[DRAMeXchange/TrendForce] Extracted {len(extracted)}/{len(TRACKED_ITEMS)} memory price items.")
     return extracted
 
 
@@ -283,7 +316,7 @@ def generate_memory_chart(df: pd.DataFrame, days: int = 2000) -> Path:
     fig.text(
         0.03,
         0.015,
-        "Source: DRAMeXchange Public Spot & Contract Quotes · Auto-stacked daily",
+        "Source: DRAMeXchange / TrendForce Public Spot & Contract Quotes · Auto-stacked daily",
         color=text_muted,
         fontsize=8.5,
     )
@@ -311,7 +344,7 @@ def generate_markdown_report(df: pd.DataFrame, target_date: str) -> str:
         "",
         f"*{REPORT_CREDIT}*",
         "",
-        "단위: USD · 출처: [DRAMeXchange](https://www.dramexchange.com/) 무료 공개 시세",
+        "단위: USD · 출처: [DRAMeXchange](https://www.dramexchange.com/) · [TrendForce](https://www.trendforce.com/price/dram/dram_contract) 무료 공개 시세",
         "",
         "| 품목 | 현재가 (USD) | 전일 대비 (1D) | 7일 대비 (7D) |",
         "| :--- | :---: | :---: | :---: |",
@@ -343,7 +376,7 @@ def send_telegram_briefing(df: pd.DataFrame, target_date: str) -> None:
         f"💾 <b>DRAM · NAND 일일 시세 브리핑 ({target_date})</b>",
         f"<i>{REPORT_CREDIT}</i>\n",
     ]
-    for item in CHART_ITEMS + ["DDR5 8GB Contract", "NAND 128Gb MLC Contract"]:
+    for item in CHART_ITEMS + ["512Gb TLC Wafer", "DDR5 8GB Contract", "DDR4 16GB Contract", "NAND 128Gb MLC Contract"]:
         val = row.get(item)
         if pd.isna(val):
             continue
