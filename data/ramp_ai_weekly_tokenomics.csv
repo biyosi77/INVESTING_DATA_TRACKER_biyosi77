@@ -1,0 +1,14 @@
+﻿week_ending_date,prev_week_date,category,entity,metric,unit,current_value,prev_value,change_value,change_raw,total_token_spend_mom_pct
+2026-12-18,2026-11-20,token_price_usd_per_1m,Anthropic,Blended price per million tokens: Anthropic,USD/1M tokens,0.48,0.5,-3.6,-3.6%,0.6
+2026-12-18,2026-11-20,token_price_usd_per_1m,OpenAI,Blended price per million tokens: OpenAI,USD/1M tokens,0.29,0.38,-24.3,-24.3%,0.6
+2026-12-18,2026-11-20,token_price_usd_per_1m,OpenAI & Anthropic,Blended price per million tokens: OpenAI & Anthropic,USD/1M tokens,0.4,0.45,-12.1,-12.1%,0.6
+2026-12-18,2026-11-20,token_spend_share_pct,Anthropic,Share of token spend: Anthropic,%,56.5,58.0,-1.5,-1.5 pts,0.6
+2026-12-18,2026-11-20,token_spend_share_pct,Google,Share of token spend: Google,%,2.3,1.5,0.8,+0.8 pts,0.6
+2026-12-18,2026-11-20,token_spend_share_pct,Moonshot,Share of token spend: Moonshot,%,0.1,0.1,0.1,+0.1 pts,0.6
+2026-12-18,2026-11-20,token_spend_share_pct,OpenAI,Share of token spend: OpenAI,%,38.8,37.7,1.1,+1.1 pts,0.6
+2026-12-18,2026-11-20,token_spend_share_pct,xAI,Share of token spend: xAI,%,2.1,2.6,-0.5,-0.5 pts,0.6
+2026-12-18,2026-11-20,token_volume_share_pct,Anthropic,Share of token volume: Anthropic,%,55.3,59.0,-3.6,-3.6 pts,0.6
+2026-12-18,2026-11-20,token_volume_share_pct,DeepSeek,Share of token volume: DeepSeek,%,0.4,0.2,0.2,+0.2 pts,0.6
+2026-12-18,2026-11-20,token_volume_share_pct,Google,Share of token volume: Google,%,0.9,0.7,0.3,+0.3 pts,0.6
+2026-12-18,2026-11-20,token_volume_share_pct,OpenAI,Share of token volume: OpenAI,%,42.1,38.6,3.5,+3.5 pts,0.6
+2026-12-18,2026-11-20,token_volume_share_pct,xAI,Share of token volume: xAI,%,1.0,1.4,-0.4,-0.4 pts,0.6

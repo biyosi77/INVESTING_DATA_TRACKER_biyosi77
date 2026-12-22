@@ -34,6 +34,7 @@ jobs:
           python main.py
           python arr_tracker.py
           python memory_tracker.py
+          python ramp_tracker.py
 
       - name: Commit and push updated data & reports
         run: |
