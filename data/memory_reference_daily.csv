@@ -9,3 +9,8 @@
 2026-12-22,hbm3-24,HBM3-24G,HBM3 24GB 12-Hi Stack,HBM,USD / stack,200.79,reported,2026-07,Silicon Analysts HBM pricing table
 2026-12-22,hbm3e-36,HBM3E-36G,HBM3E 36GB 12-Hi Stack,HBM,USD / stack,2104.0,reported,2026-09-01,TrendForce citing Seoul Economic Daily spot-market reporting
 2026-12-22,hbm4-48,HBM4-48G,HBM4 48GB 16-Hi Stack,HBM,USD / stack,3486.0,reported,2026-09-01,TrendForce citing Seoul Economic Daily spot-market reporting
+2026-12-23,ddr5-rdimm-64,RDIMM-64G,DDR5 RDIMM 64GB (32x 16Gb),DRAM,USD / module,1770.0,derived,2026-12-16,Derived from DRAMeXchange DDR5 16Gb spot
+2026-12-23,essd-30t,eSSD-30T,Enterprise SSD 30.72TB QLC,NAND,USD / drive,4687.0,estimate,2026-Q2,TrendForce Enterprise SSD Contract Price 2Q26
+2026-12-23,hbm3-24,HBM3-24G,HBM3 24GB 12-Hi Stack,HBM,USD / stack,200.37,reported,2026-07,Silicon Analysts HBM pricing table
+2026-12-23,hbm3e-36,HBM3E-36G,HBM3E 36GB 12-Hi Stack,HBM,USD / stack,2101.0,reported,2026-09-01,TrendForce citing Seoul Economic Daily spot-market reporting
+2026-12-23,hbm4-48,HBM4-48G,HBM4 48GB 16-Hi Stack,HBM,USD / stack,3482.0,reported,2026-09-01,TrendForce citing Seoul Economic Daily spot-market reporting
