@@ -178,5 +178,65 @@
     "basis":"reported",
     "as_of":"2026-09-01",
     "source":"TrendForce citing Seoul Economic Daily spot-market reporting"
+  },
+  {
+    "date":"2026-12-24",
+    "id":"ddr5-rdimm-64",
+    "ticker":"RDIMM-64G",
+    "name":"DDR5 RDIMM 64GB (32x 16Gb)",
+    "segment":"DRAM",
+    "unit":"USD \/ module",
+    "spot_usd":1766.0,
+    "basis":"derived",
+    "as_of":"2026-12-16",
+    "source":"Derived from DRAMeXchange DDR5 16Gb spot"
+  },
+  {
+    "date":"2026-12-24",
+    "id":"essd-30t",
+    "ticker":"eSSD-30T",
+    "name":"Enterprise SSD 30.72TB QLC",
+    "segment":"NAND",
+    "unit":"USD \/ drive",
+    "spot_usd":4694.0,
+    "basis":"estimate",
+    "as_of":"2026-Q2",
+    "source":"TrendForce Enterprise SSD Contract Price 2Q26"
+  },
+  {
+    "date":"2026-12-24",
+    "id":"hbm3-24",
+    "ticker":"HBM3-24G",
+    "name":"HBM3 24GB 12-Hi Stack",
+    "segment":"HBM",
+    "unit":"USD \/ stack",
+    "spot_usd":200.09,
+    "basis":"reported",
+    "as_of":"2026-07",
+    "source":"Silicon Analysts HBM pricing table"
+  },
+  {
+    "date":"2026-12-24",
+    "id":"hbm3e-36",
+    "ticker":"HBM3E-36G",
+    "name":"HBM3E 36GB 12-Hi Stack",
+    "segment":"HBM",
+    "unit":"USD \/ stack",
+    "spot_usd":2095.0,
+    "basis":"reported",
+    "as_of":"2026-09-01",
+    "source":"TrendForce citing Seoul Economic Daily spot-market reporting"
+  },
+  {
+    "date":"2026-12-24",
+    "id":"hbm4-48",
+    "ticker":"HBM4-48G",
+    "name":"HBM4 48GB 16-Hi Stack",
+    "segment":"HBM",
+    "unit":"USD \/ stack",
+    "spot_usd":3476.0,
+    "basis":"reported",
+    "as_of":"2026-09-01",
+    "source":"TrendForce citing Seoul Economic Daily spot-market reporting"
   }
 ]

@@ -1,6 +1,6 @@
 {
-  "updated_at_kst": "2026-12-23 18:03:21 KST",
-  "snapshot_date": "2026-12-23",
+  "updated_at_kst": "2026-12-24 07:47:13 KST",
+  "snapshot_date": "2026-12-24",
   "latest_complete_week": "2026-12-14",
   "in_progress_week": "2026-12-21",
   "total_complete_weeks": 51,
@@ -32,72 +32,72 @@
     {
       "rank": 1,
       "app_title": "Hermes Agent",
-      "week_tokens_t": 15.488,
-      "week_requests": 135252292,
-      "month_tokens_t": 57.135
+      "week_tokens_t": 16.907,
+      "week_requests": 147626383,
+      "month_tokens_t": 58.554
     },
     {
       "rank": 2,
       "app_title": "pi",
-      "week_tokens_t": 14.635,
-      "week_requests": 120688162,
-      "month_tokens_t": 41.718
+      "week_tokens_t": 15.914,
+      "week_requests": 132168887,
+      "month_tokens_t": 42.997
     },
     {
       "rank": 3,
       "app_title": "Claude Code",
-      "week_tokens_t": 14.278,
-      "week_requests": 100017667,
-      "month_tokens_t": 66.127
+      "week_tokens_t": 15.369,
+      "week_requests": 108353675,
+      "month_tokens_t": 67.218
     },
     {
       "rank": 4,
       "app_title": "Kilo Code",
-      "week_tokens_t": 7.689,
-      "week_requests": 81821362,
-      "month_tokens_t": 31.771
+      "week_tokens_t": 8.261,
+      "week_requests": 88247663,
+      "month_tokens_t": 32.343
     },
     {
       "rank": 5,
       "app_title": "Codex",
-      "week_tokens_t": 4.654,
-      "week_requests": 54849003,
-      "month_tokens_t": 15.619
+      "week_tokens_t": 5.052,
+      "week_requests": 60407835,
+      "month_tokens_t": 16.001
     },
     {
       "rank": 6,
       "app_title": "Strix",
-      "week_tokens_t": 4.577,
-      "week_requests": 41423905,
-      "month_tokens_t": 14.743
+      "week_tokens_t": 4.999,
+      "week_requests": 44826871,
+      "month_tokens_t": 15.165
     },
     {
       "rank": 7,
       "app_title": "DeepSeek Harness",
-      "week_tokens_t": 3.631,
-      "week_requests": 20540522,
-      "month_tokens_t": 12.326
+      "week_tokens_t": 3.933,
+      "week_requests": 22297526,
+      "month_tokens_t": 12.628
     },
     {
       "rank": 8,
       "app_title": "omp",
-      "week_tokens_t": 2.818,
-      "week_requests": 25981183,
-      "month_tokens_t": 11.129
+      "week_tokens_t": 3.069,
+      "week_requests": 28657311,
+      "month_tokens_t": 11.381
     },
     {
       "rank": 9,
       "app_title": "OpenClaw",
-      "week_tokens_t": 1.81,
-      "week_requests": 18904304,
-      "month_tokens_t": 7.49
+      "week_tokens_t": 1.977,
+      "week_requests": 20691879,
+      "month_tokens_t": 7.657
     },
     {
       "rank": 10,
       "app_title": "OpenHands",
-      "week_tokens_t": 1.392,
-      "week_requests": 11073478,
-      "month_tokens_t": 5.26
+      "week_tokens_t": 1.492,
+      "week_requests": 11840288,
+      "month_tokens_t": 5.361
     }
   ],
   "macro_categories": [

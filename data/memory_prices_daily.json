@@ -18010,5 +18010,24 @@
     "DDR5 8GB Contract":165.0,
     "DDR4 16GB Contract":310.0,
     "NAND 128Gb MLC Contract":30.608
+  },
+  {
+    "date":"2026-12-24",
+    "DDR5 16Gb":49.5,
+    "DDR4 16Gb":65.5,
+    "DDR4 8Gb":38.3,
+    "DDR4 8Gb eTT":4.28,
+    "DDR5 UDIMM 16GB":243.6,
+    "DDR5 RDIMM 32GB":1320.0,
+    "DDR4 UDIMM 16GB":162.05,
+    "GDDR6 8Gb":12.683,
+    "SLC 2Gb":4.588,
+    "MLC 64Gb":45.333,
+    "MLC 32Gb":21.283,
+    "512Gb TLC Wafer":9.375,
+    "256Gb TLC Wafer":11.571,
+    "DDR5 8GB Contract":165.0,
+    "DDR4 16GB Contract":310.0,
+    "NAND 128Gb MLC Contract":30.608
   }
 ]

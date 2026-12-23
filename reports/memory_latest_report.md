@@ -1,4 +1,4 @@
-# DRAM · NAND Flash 일일 가격 브리핑 (2026-12-23 KST)
+# DRAM · NAND Flash 일일 가격 브리핑 (2026-12-24 KST)
 
 *by biyosi research*
 
@@ -6,10 +6,10 @@
 
 | 품목 | 현재가 (USD) | 전일 대비 (1D) | 7일 대비 (7D) |
 | :--- | :---: | :---: | :---: |
-| **DDR5 16Gb** | $50.167 | -1.31% | -5.70% |
-| **DDR4 16Gb** | $66.000 | -0.38% | -4.35% |
-| **DDR4 8Gb** | $38.560 | -0.62% | -3.94% |
-| **DDR4 8Gb eTT** | $4.340 | -1.36% | -6.67% |
+| **DDR5 16Gb** | $49.500 | -1.33% | -6.95% |
+| **DDR4 16Gb** | $65.500 | -0.76% | -5.07% |
+| **DDR4 8Gb** | $38.300 | -0.67% | -4.59% |
+| **DDR4 8Gb eTT** | $4.280 | -1.38% | -7.96% |
 | **DDR5 UDIMM 16GB** | $243.600 | 0.00% | -0.03% |
 | **DDR5 RDIMM 32GB** | $1,320.000 | 0.00% | -3.30% |
 | **DDR4 UDIMM 16GB** | $162.050 | 0.00% | -0.19% |
@@ -23,8 +23,8 @@
 | **DDR4 16GB Contract** | $310.000 | 0.00% | 0.00% |
 | **NAND 128Gb MLC Contract** | $30.608 | 0.00% | +8.54% |
 
-- **누적 일수:** 948일
-- **생성 시각:** 2026-12-23 07:47:12 KST
+- **누적 일수:** 949일
+- **생성 시각:** 2026-12-24 07:47:05 KST
 
 ## 📌 참고 지표: AI 메모리 추정치 (MemoryIndex · 비실시간/추정)
 
@@ -32,8 +32,8 @@
 
 | 품목 | 참고가 (USD) | 단위 | 구분 | 기준일 (`as_of`) | 비고 |
 | :--- | :---: | :---: | :---: | :---: | :--- |
-| **HBM3 24GB 12-Hi Stack** (`HBM3-24G`) | $200.37 | USD / stack | reported | 2026-07 | — |
-| **HBM3E 36GB 12-Hi Stack** (`HBM3E-36G`) | $2,101.00 | USD / stack | reported | 2026-09-01 | — |
-| **HBM4 48GB 16-Hi Stack** (`HBM4-48G`) | $3,482.00 | USD / stack | reported | 2026-09-01 | — |
-| **DDR5 RDIMM 64GB (32x 16Gb)** (`RDIMM-64G`) | $1,770.00 | USD / module | derived | 2026-12-16 | — |
-| **Enterprise SSD 30.72TB QLC** (`eSSD-30T`) | $4,687.00 | USD / drive | estimate | 2026-Q2 | — |
+| **HBM3 24GB 12-Hi Stack** (`HBM3-24G`) | $200.09 | USD / stack | reported | 2026-07 | — |
+| **HBM3E 36GB 12-Hi Stack** (`HBM3E-36G`) | $2,095.00 | USD / stack | reported | 2026-09-01 | — |
+| **HBM4 48GB 16-Hi Stack** (`HBM4-48G`) | $3,476.00 | USD / stack | reported | 2026-09-01 | — |
+| **DDR5 RDIMM 64GB (32x 16Gb)** (`RDIMM-64G`) | $1,766.00 | USD / module | derived | 2026-12-16 | — |
+| **Enterprise SSD 30.72TB QLC** (`eSSD-30T`) | $4,694.00 | USD / drive | estimate | 2026-Q2 | — |

@@ -4,7 +4,7 @@
 
 소스: [OpenRouter Rankings](https://openrouter.ai/rankings) (무료 · 무인증 공개 JSON · 마감주 기준 `2025-12-29`~`2026-12-14`, 총 51주)
 
-> 진행중 미마감 주간 참고: `2026-12-21` 주차 현재 **97.7T** / 툴콜 **0.77B** *(집계 진행중이라 차트 및 WoW/YoY 비교에서 제외)*
+> 진행중 미마감 주간 참고: `2026-12-21` 주차 현재 **122.9T** / 툴콜 **0.96B** *(집계 진행중이라 차트 및 WoW/YoY 비교에서 제외)*
 
 ## 1. 핵심 주간 지표 (마감주 기준)
 
@@ -30,22 +30,22 @@
 | 9 | **nvidia** | 7.61T | 2.4% |
 | 10 | **tencent** | 6.77T | 2.2% |
 
-## 3. Top 10 AI 앱·코딩 에이전트 (스냅샷 `2026-12-23`, 롤링 7D / 30D)
+## 3. Top 10 AI 앱·코딩 에이전트 (스냅샷 `2026-12-24`, 롤링 7D / 30D)
 
 | 순위 (7D) | 앱 | 7일 토큰 (T) | 7일 요청 수 | 30일 토큰 (T) | 카테고리 |
 | :---: | :--- | :---: | :---: | :---: | :--- |
-| 1 | **Hermes Agent** | 15.49T | 135,252,292 | 57.1T | personal-agent, cli-agent |
-| 2 | **pi** | 14.63T | 120,688,162 | 41.7T | cli-agent |
-| 3 | **Claude Code** | 14.28T | 100,017,667 | 66.1T | cli-agent |
-| 4 | **Kilo Code** | 7.69T | 81,821,362 | 31.8T | cli-agent, ide-extension |
-| 5 | **Codex** | 4.65T | 54,849,003 | 15.6T | cli-agent |
-| 6 | **Strix** | 4.58T | 41,423,905 | 14.7T | cli-agent, security, agent-framework |
-| 7 | **DeepSeek Harness** | 3.63T | 20,540,522 | 12.3T | cli-agent |
-| 8 | **omp** | 2.82T | 25,981,183 | 11.1T | cli-agent |
-| 9 | **OpenClaw** | 1.81T | 18,904,304 | 7.5T | personal-agent, cli-agent |
-| 10 | **OpenHands** | 1.39T | 11,073,478 | 5.3T | cli-agent |
+| 1 | **Hermes Agent** | 16.91T | 147,626,383 | 58.6T | personal-agent, cli-agent |
+| 2 | **pi** | 15.91T | 132,168,887 | 43.0T | cli-agent |
+| 3 | **Claude Code** | 15.37T | 108,353,675 | 67.2T | cli-agent |
+| 4 | **Kilo Code** | 8.26T | 88,247,663 | 32.3T | cli-agent, ide-extension |
+| 5 | **Codex** | 5.05T | 60,407,835 | 16.0T | cli-agent |
+| 6 | **Strix** | 5.00T | 44,826,871 | 15.2T | cli-agent, security, agent-framework |
+| 7 | **DeepSeek Harness** | 3.93T | 22,297,526 | 12.6T | cli-agent |
+| 8 | **omp** | 3.07T | 28,657,311 | 11.4T | cli-agent |
+| 9 | **OpenClaw** | 1.98T | 20,691,879 | 7.7T | personal-agent, cli-agent |
+| 10 | **OpenHands** | 1.49T | 11,840,288 | 5.4T | cli-agent |
 
-## 4. 업무 카테고리별 AI 지출·토큰 비중 (롤링 30D, `2026-12-23`)
+## 4. 업무 카테고리별 AI 지출·토큰 비중 (롤링 30D, `2026-12-24`)
 
 | 카테고리 | 지출 비중 (%) | 토큰량 비중 (%) |
 | :--- | :---: | :---: |
@@ -58,4 +58,4 @@
 | **Media** | 4.4% | 1.1% |
 | **Retrieval** | 0.2% | 0.5% |
 
-- **생성 시각:** 2026-12-23 18:03:21 KST
+- **생성 시각:** 2026-12-24 07:47:13 KST

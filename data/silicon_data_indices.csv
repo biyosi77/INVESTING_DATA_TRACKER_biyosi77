@@ -31,6 +31,7 @@
 2026-12-20,gpu_hyperscaler,a100-hs,A100 Hyperscaler Index,,USD / GPU-hour,3.92,0.0,0.0,0.0
 2026-12-21,gpu_hyperscaler,a100-hs,A100 Hyperscaler Index,,USD / GPU-hour,3.92,0.0,-0.25,0.0
 2026-12-22,gpu_hyperscaler,a100-hs,A100 Hyperscaler Index,,USD / GPU-hour,3.92,0.0,-0.25,0.0
+2026-12-23,gpu_hyperscaler,a100-hs,A100 Hyperscaler Index,,USD / GPU-hour,3.92,0.0,-0.25,0.0
 2026-11-21,gpu_neocloud,a100-neo,A100 Neo-Cloud Index,SDA100RT,USD / GPU-hour,1.64,,,
 2026-11-22,gpu_neocloud,a100-neo,A100 Neo-Cloud Index,SDA100RT,USD / GPU-hour,1.64,0.0,,
 2026-11-23,gpu_neocloud,a100-neo,A100 Neo-Cloud Index,SDA100RT,USD / GPU-hour,1.64,0.0,,
@@ -63,6 +64,7 @@
 2026-12-20,gpu_neocloud,a100-neo,A100 Neo-Cloud Index,SDA100RT,USD / GPU-hour,1.76,0.0,0.57,7.32
 2026-12-21,gpu_neocloud,a100-neo,A100 Neo-Cloud Index,SDA100RT,USD / GPU-hour,1.77,0.57,0.57,7.93
 2026-12-22,gpu_neocloud,a100-neo,A100 Neo-Cloud Index,SDA100RT,USD / GPU-hour,1.73,-2.26,-1.7,5.49
+2026-12-23,gpu_neocloud,a100-neo,A100 Neo-Cloud Index,SDA100RT,USD / GPU-hour,1.73,0.0,-1.7,5.49
 2026-11-21,gpu_neocloud,b200-neo,B200 Index,SDB200RT,USD / GPU-hour,6.94,,,
 2026-11-22,gpu_neocloud,b200-neo,B200 Index,SDB200RT,USD / GPU-hour,6.94,0.0,,
 2026-11-23,gpu_neocloud,b200-neo,B200 Index,SDB200RT,USD / GPU-hour,6.94,0.0,,
@@ -95,6 +97,7 @@
 2026-12-20,gpu_neocloud,b200-neo,B200 Index,SDB200RT,USD / GPU-hour,7.54,0.0,0.53,8.65
 2026-12-21,gpu_neocloud,b200-neo,B200 Index,SDB200RT,USD / GPU-hour,7.57,0.4,0.26,9.08
 2026-12-22,gpu_neocloud,b200-neo,B200 Index,SDB200RT,USD / GPU-hour,7.52,-0.66,-0.4,8.36
+2026-12-23,gpu_neocloud,b200-neo,B200 Index,SDB200RT,USD / GPU-hour,7.52,0.0,-0.4,7.58
 2026-11-21,gpu_neocloud,b300-neo,B300 Index,,USD / GPU-hour,7.59,,,
 2026-11-22,gpu_neocloud,b300-neo,B300 Index,,USD / GPU-hour,7.59,0.0,,
 2026-11-23,gpu_neocloud,b300-neo,B300 Index,,USD / GPU-hour,7.58,-0.13,,
@@ -127,6 +130,7 @@
 2026-12-20,gpu_neocloud,b300-neo,B300 Index,,USD / GPU-hour,8.97,-0.33,-0.11,18.18
 2026-12-21,gpu_neocloud,b300-neo,B300 Index,,USD / GPU-hour,8.65,-3.57,-4.53,14.12
 2026-12-22,gpu_neocloud,b300-neo,B300 Index,,USD / GPU-hour,8.65,0.0,-4.53,14.12
+2026-12-23,gpu_neocloud,b300-neo,B300 Index,,USD / GPU-hour,8.65,0.0,-4.53,12.05
 2026-11-20,llm_token,closed_expenditure,Proprietary LLM Token Index,,USD / M tokens,2.0432,,,
 2026-11-21,llm_token,closed_expenditure,Proprietary LLM Token Index,,USD / M tokens,2.0454,0.11,,
 2026-11-22,llm_token,closed_expenditure,Proprietary LLM Token Index,,USD / M tokens,2.0918,2.27,,
@@ -159,6 +163,7 @@
 2026-12-19,llm_token,closed_expenditure,Proprietary LLM Token Index,,USD / M tokens,2.5863,0.23,-3.27,26.44
 2026-12-20,llm_token,closed_expenditure,Proprietary LLM Token Index,,USD / M tokens,2.5845,-0.07,-0.9,23.55
 2026-12-21,llm_token,closed_expenditure,Proprietary LLM Token Index,,USD / M tokens,2.5868,0.09,-0.41,19.38
+2026-12-22,llm_token,closed_expenditure,Proprietary LLM Token Index,,USD / M tokens,2.5721,-0.57,-1.26,19.98
 2026-11-20,llm_token,expenditure,LLM Token Index,SDLLMTK,USD / M tokens,0.6793,,,
 2026-11-21,llm_token,expenditure,LLM Token Index,SDLLMTK,USD / M tokens,0.6472,-4.73,,
 2026-11-22,llm_token,expenditure,LLM Token Index,SDLLMTK,USD / M tokens,0.632,-2.35,,
@@ -191,6 +196,7 @@
 2026-12-19,llm_token,expenditure,LLM Token Index,SDLLMTK,USD / M tokens,0.8879,-1.81,-0.02,37.19
 2026-12-20,llm_token,expenditure,LLM Token Index,SDLLMTK,USD / M tokens,0.8758,-1.36,-3.11,38.58
 2026-12-21,llm_token,expenditure,LLM Token Index,SDLLMTK,USD / M tokens,0.8624,-1.53,-6.17,39.14
+2026-12-22,llm_token,expenditure,LLM Token Index,SDLLMTK,USD / M tokens,0.8433,-2.21,-10.19,37.39
 2026-11-21,gpu_hyperscaler,h100-hs,H100 Hyperscaler Index,,USD / GPU-hour,7.08,,,
 2026-11-22,gpu_hyperscaler,h100-hs,H100 Hyperscaler Index,,USD / GPU-hour,7.08,0.0,,
 2026-11-23,gpu_hyperscaler,h100-hs,H100 Hyperscaler Index,,USD / GPU-hour,7.05,-0.42,,
@@ -223,6 +229,7 @@
 2026-12-20,gpu_hyperscaler,h100-hs,H100 Hyperscaler Index,,USD / GPU-hour,7.15,0.14,0.85,0.99
 2026-12-21,gpu_hyperscaler,h100-hs,H100 Hyperscaler Index,,USD / GPU-hour,7.13,-0.28,0.99,1.13
 2026-12-22,gpu_hyperscaler,h100-hs,H100 Hyperscaler Index,,USD / GPU-hour,7.13,0.0,-0.14,1.13
+2026-12-23,gpu_hyperscaler,h100-hs,H100 Hyperscaler Index,,USD / GPU-hour,7.13,0.0,-0.14,0.99
 2026-11-21,gpu_neocloud,h100-neo,H100 Neo-Cloud Index,SDH100RT,USD / GPU-hour,3.09,,,
 2026-11-22,gpu_neocloud,h100-neo,H100 Neo-Cloud Index,SDH100RT,USD / GPU-hour,3.1,0.32,,
 2026-11-23,gpu_neocloud,h100-neo,H100 Neo-Cloud Index,SDH100RT,USD / GPU-hour,3.09,-0.32,,
@@ -255,6 +262,7 @@
 2026-12-20,gpu_neocloud,h100-neo,H100 Neo-Cloud Index,SDH100RT,USD / GPU-hour,3.19,0.31,0.0,2.9
 2026-12-21,gpu_neocloud,h100-neo,H100 Neo-Cloud Index,SDH100RT,USD / GPU-hour,3.19,0.0,-0.31,3.24
 2026-12-22,gpu_neocloud,h100-neo,H100 Neo-Cloud Index,SDH100RT,USD / GPU-hour,3.2,0.31,0.0,3.23
+2026-12-23,gpu_neocloud,h100-neo,H100 Neo-Cloud Index,SDH100RT,USD / GPU-hour,3.19,-0.31,0.0,3.57
 2026-11-21,gpu_neocloud,h200-neo,H200 Index,,USD / GPU-hour,3.54,,,
 2026-11-22,gpu_neocloud,h200-neo,H200 Index,,USD / GPU-hour,3.59,1.41,,
 2026-11-23,gpu_neocloud,h200-neo,H200 Index,,USD / GPU-hour,3.51,-2.23,,
@@ -287,6 +295,7 @@
 2026-12-20,gpu_neocloud,h200-neo,H200 Index,,USD / GPU-hour,3.69,0.0,-0.81,2.79
 2026-12-21,gpu_neocloud,h200-neo,H200 Index,,USD / GPU-hour,3.74,1.36,-0.53,6.55
 2026-12-22,gpu_neocloud,h200-neo,H200 Index,,USD / GPU-hour,3.75,0.27,0.0,5.34
+2026-12-23,gpu_neocloud,h200-neo,H200 Index,,USD / GPU-hour,3.76,0.27,1.62,2.73
 2026-11-21,gpu_neocloud,mi300x-neo,MI300X Index,,USD / GPU-hour,2.78,,,
 2026-11-22,gpu_neocloud,mi300x-neo,MI300X Index,,USD / GPU-hour,2.78,0.0,,
 2026-11-23,gpu_neocloud,mi300x-neo,MI300X Index,,USD / GPU-hour,2.78,0.0,,
@@ -319,6 +328,7 @@
 2026-12-20,gpu_neocloud,mi300x-neo,MI300X Index,,USD / GPU-hour,3.14,0.0,0.32,12.95
 2026-12-21,gpu_neocloud,mi300x-neo,MI300X Index,,USD / GPU-hour,3.14,0.0,0.0,12.95
 2026-12-22,gpu_neocloud,mi300x-neo,MI300X Index,,USD / GPU-hour,3.14,0.0,0.0,12.95
+2026-12-23,gpu_neocloud,mi300x-neo,MI300X Index,,USD / GPU-hour,3.14,0.0,0.0,12.95
 2026-11-20,llm_token,open_expenditure,Open LLM Token Index,,USD / M tokens,0.3821,,,
 2026-11-21,llm_token,open_expenditure,Open LLM Token Index,,USD / M tokens,0.3602,-5.73,,
 2026-11-22,llm_token,open_expenditure,Open LLM Token Index,,USD / M tokens,0.3399,-5.64,,
@@ -351,6 +361,7 @@
 2026-12-19,llm_token,open_expenditure,Open LLM Token Index,,USD / M tokens,0.4188,-1.67,3.08,16.27
 2026-12-20,llm_token,open_expenditure,Open LLM Token Index,,USD / M tokens,0.4147,-0.98,-0.84,22.01
 2026-12-21,llm_token,open_expenditure,Open LLM Token Index,,USD / M tokens,0.4136,-0.27,-2.5,24.95
+2026-12-22,llm_token,open_expenditure,Open LLM Token Index,,USD / M tokens,0.4225,2.15,-2.24,30.24
 2026-11-21,memory,ram-gddr6,RAM Index · GDDR6,,USD / GB,19.8,,,
 2026-11-22,memory,ram-gddr6,RAM Index · GDDR6,,USD / GB,19.8,0.0,,
 2026-11-23,memory,ram-gddr6,RAM Index · GDDR6,,USD / GB,19.8,0.0,,
@@ -383,3 +394,4 @@
 2026-12-20,memory,ram-gddr6,RAM Index · GDDR6,,USD / GB,20.16,0.0,0.3,1.82
 2026-12-21,memory,ram-gddr6,RAM Index · GDDR6,,USD / GB,20.16,0.0,0.3,1.82
 2026-12-22,memory,ram-gddr6,RAM Index · GDDR6,,USD / GB,20.53,1.84,1.84,4.05
+2026-12-23,memory,ram-gddr6,RAM Index · GDDR6,,USD / GB,20.53,0.0,1.84,4.05
