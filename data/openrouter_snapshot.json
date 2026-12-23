@@ -1,0 +1,153 @@
+{
+  "updated_at_kst": "2026-12-23 18:03:21 KST",
+  "snapshot_date": "2026-12-23",
+  "latest_complete_week": "2026-12-14",
+  "in_progress_week": "2026-12-21",
+  "total_complete_weeks": 51,
+  "latest_complete_metrics": {
+    "week_start_date": "2026-12-14",
+    "is_partial_week": false,
+    "total_tokens_t": 312.731,
+    "total_tokens_wow_pct": 23.8,
+    "deepseek_t": 177.947,
+    "openai_t": 20.149,
+    "anthropic_t": 17.876,
+    "google_t": 10.187,
+    "xai_t": 0.0,
+    "meta_t": 15.5,
+    "qwen_t": 0.0,
+    "zai_t": 15.999,
+    "tencent_t": 6.765,
+    "others_t": 32.182,
+    "deepseek_share_pct": 56.9,
+    "openai_share_pct": 6.44,
+    "anthropic_share_pct": 5.72,
+    "google_share_pct": 3.26,
+    "xai_share_pct": 0.0,
+    "us_frontier_share_pct": 15.42,
+    "china_open_share_pct": 64.18,
+    "weekly_tool_calls_b": 2.419
+  },
+  "top_apps_week": [
+    {
+      "rank": 1,
+      "app_title": "Hermes Agent",
+      "week_tokens_t": 15.488,
+      "week_requests": 135252292,
+      "month_tokens_t": 57.135
+    },
+    {
+      "rank": 2,
+      "app_title": "pi",
+      "week_tokens_t": 14.635,
+      "week_requests": 120688162,
+      "month_tokens_t": 41.718
+    },
+    {
+      "rank": 3,
+      "app_title": "Claude Code",
+      "week_tokens_t": 14.278,
+      "week_requests": 100017667,
+      "month_tokens_t": 66.127
+    },
+    {
+      "rank": 4,
+      "app_title": "Kilo Code",
+      "week_tokens_t": 7.689,
+      "week_requests": 81821362,
+      "month_tokens_t": 31.771
+    },
+    {
+      "rank": 5,
+      "app_title": "Codex",
+      "week_tokens_t": 4.654,
+      "week_requests": 54849003,
+      "month_tokens_t": 15.619
+    },
+    {
+      "rank": 6,
+      "app_title": "Strix",
+      "week_tokens_t": 4.577,
+      "week_requests": 41423905,
+      "month_tokens_t": 14.743
+    },
+    {
+      "rank": 7,
+      "app_title": "DeepSeek Harness",
+      "week_tokens_t": 3.631,
+      "week_requests": 20540522,
+      "month_tokens_t": 12.326
+    },
+    {
+      "rank": 8,
+      "app_title": "omp",
+      "week_tokens_t": 2.818,
+      "week_requests": 25981183,
+      "month_tokens_t": 11.129
+    },
+    {
+      "rank": 9,
+      "app_title": "OpenClaw",
+      "week_tokens_t": 1.81,
+      "week_requests": 18904304,
+      "month_tokens_t": 7.49
+    },
+    {
+      "rank": 10,
+      "app_title": "OpenHands",
+      "week_tokens_t": 1.392,
+      "week_requests": 11073478,
+      "month_tokens_t": 5.26
+    }
+  ],
+  "macro_categories": [
+    {
+      "category_key": "software",
+      "category_label": "Software",
+      "spend_share_pct": 39.4,
+      "token_share_pct": 51.23
+    },
+    {
+      "category_key": "data",
+      "category_label": "Data",
+      "spend_share_pct": 25.16,
+      "token_share_pct": 24.69
+    },
+    {
+      "category_key": "information",
+      "category_label": "Information",
+      "spend_share_pct": 12.56,
+      "token_share_pct": 8.74
+    },
+    {
+      "category_key": "writing",
+      "category_label": "Writing",
+      "spend_share_pct": 6.6,
+      "token_share_pct": 3.98
+    },
+    {
+      "category_key": "assistance",
+      "category_label": "Assistance",
+      "spend_share_pct": 6.21,
+      "token_share_pct": 6.18
+    },
+    {
+      "category_key": "creative",
+      "category_label": "Creative",
+      "spend_share_pct": 5.55,
+      "token_share_pct": 3.58
+    },
+    {
+      "category_key": "media",
+      "category_label": "Media",
+      "spend_share_pct": 4.37,
+      "token_share_pct": 1.11
+    },
+    {
+      "category_key": "retrieval",
+      "category_label": "Retrieval",
+      "spend_share_pct": 0.17,
+      "token_share_pct": 0.49
+    }
+  ]
+}
