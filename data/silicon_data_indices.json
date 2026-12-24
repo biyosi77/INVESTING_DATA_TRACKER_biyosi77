@@ -396,6 +396,18 @@
     "chg_4w_pct":0.0
   },
   {
+    "date":"2026-12-24",
+    "category":"gpu_hyperscaler",
+    "index_key":"a100-hs",
+    "index_name":"A100 Hyperscaler Index",
+    "ticker":"",
+    "unit":"USD \/ GPU-hour",
+    "price_usd":3.92,
+    "chg_1d_pct":0.0,
+    "chg_1w_pct":-0.25,
+    "chg_4w_pct":0.0
+  },
+  {
     "date":"2026-11-21",
     "category":"gpu_neocloud",
     "index_key":"a100-neo",
@@ -790,6 +802,18 @@
     "chg_1d_pct":0.0,
     "chg_1w_pct":-1.7,
     "chg_4w_pct":5.49
+  },
+  {
+    "date":"2026-12-24",
+    "category":"gpu_neocloud",
+    "index_key":"a100-neo",
+    "index_name":"A100 Neo-Cloud Index",
+    "ticker":"SDA100RT",
+    "unit":"USD \/ GPU-hour",
+    "price_usd":1.72,
+    "chg_1d_pct":-0.58,
+    "chg_1w_pct":-2.27,
+    "chg_4w_pct":4.88
   },
   {
     "date":"2026-11-21",
@@ -1188,6 +1212,18 @@
     "chg_4w_pct":7.58
   },
   {
+    "date":"2026-12-24",
+    "category":"gpu_neocloud",
+    "index_key":"b200-neo",
+    "index_name":"B200 Index",
+    "ticker":"SDB200RT",
+    "unit":"USD \/ GPU-hour",
+    "price_usd":7.47,
+    "chg_1d_pct":-0.66,
+    "chg_1w_pct":-1.06,
+    "chg_4w_pct":6.41
+  },
+  {
     "date":"2026-11-21",
     "category":"gpu_neocloud",
     "index_key":"b300-neo",
@@ -1582,6 +1618,18 @@
     "chg_1d_pct":0.0,
     "chg_1w_pct":-4.53,
     "chg_4w_pct":12.05
+  },
+  {
+    "date":"2026-12-24",
+    "category":"gpu_neocloud",
+    "index_key":"b300-neo",
+    "index_name":"B300 Index",
+    "ticker":"",
+    "unit":"USD \/ GPU-hour",
+    "price_usd":8.65,
+    "chg_1d_pct":0.0,
+    "chg_1w_pct":-4.53,
+    "chg_4w_pct":10.33
   },
   {
     "date":"2026-11-20",
@@ -1980,6 +2028,18 @@
     "chg_4w_pct":19.98
   },
   {
+    "date":"2026-12-23",
+    "category":"llm_token",
+    "index_key":"closed_expenditure",
+    "index_name":"Proprietary LLM Token Index",
+    "ticker":"",
+    "unit":"USD \/ M tokens",
+    "price_usd":2.5702,
+    "chg_1d_pct":-0.07,
+    "chg_1w_pct":-1.23,
+    "chg_4w_pct":16.71
+  },
+  {
     "date":"2026-11-20",
     "category":"llm_token",
     "index_key":"expenditure",
@@ -2374,6 +2434,18 @@
     "chg_1d_pct":-2.21,
     "chg_1w_pct":-10.19,
     "chg_4w_pct":37.39
+  },
+  {
+    "date":"2026-12-23",
+    "category":"llm_token",
+    "index_key":"expenditure",
+    "index_name":"LLM Token Index",
+    "ticker":"SDLLMTK",
+    "unit":"USD \/ M tokens",
+    "price_usd":0.8161,
+    "chg_1d_pct":-3.23,
+    "chg_1w_pct":-16.28,
+    "chg_4w_pct":33.7
   },
   {
     "date":"2026-11-21",
@@ -2772,6 +2844,18 @@
     "chg_4w_pct":0.99
   },
   {
+    "date":"2026-12-24",
+    "category":"gpu_hyperscaler",
+    "index_key":"h100-hs",
+    "index_name":"H100 Hyperscaler Index",
+    "ticker":"",
+    "unit":"USD \/ GPU-hour",
+    "price_usd":7.14,
+    "chg_1d_pct":0.14,
+    "chg_1w_pct":0.0,
+    "chg_4w_pct":1.13
+  },
+  {
     "date":"2026-11-21",
     "category":"gpu_neocloud",
     "index_key":"h100-neo",
@@ -3166,6 +3250,18 @@
     "chg_1d_pct":-0.31,
     "chg_1w_pct":0.0,
     "chg_4w_pct":3.57
+  },
+  {
+    "date":"2026-12-24",
+    "category":"gpu_neocloud",
+    "index_key":"h100-neo",
+    "index_name":"H100 Neo-Cloud Index",
+    "ticker":"SDH100RT",
+    "unit":"USD \/ GPU-hour",
+    "price_usd":3.17,
+    "chg_1d_pct":-0.63,
+    "chg_1w_pct":-0.63,
+    "chg_4w_pct":3.26
   },
   {
     "date":"2026-11-21",
@@ -3564,6 +3660,18 @@
     "chg_4w_pct":2.73
   },
   {
+    "date":"2026-12-24",
+    "category":"gpu_neocloud",
+    "index_key":"h200-neo",
+    "index_name":"H200 Index",
+    "ticker":"",
+    "unit":"USD \/ GPU-hour",
+    "price_usd":3.8,
+    "chg_1d_pct":1.06,
+    "chg_1w_pct":2.7,
+    "chg_4w_pct":2.43
+  },
+  {
     "date":"2026-11-21",
     "category":"gpu_neocloud",
     "index_key":"mi300x-neo",
@@ -3949,6 +4057,18 @@
   },
   {
     "date":"2026-12-23",
+    "category":"gpu_neocloud",
+    "index_key":"mi300x-neo",
+    "index_name":"MI300X Index",
+    "ticker":"",
+    "unit":"USD \/ GPU-hour",
+    "price_usd":3.14,
+    "chg_1d_pct":0.0,
+    "chg_1w_pct":0.0,
+    "chg_4w_pct":12.95
+  },
+  {
+    "date":"2026-12-24",
     "category":"gpu_neocloud",
     "index_key":"mi300x-neo",
     "index_name":"MI300X Index",
@@ -4356,6 +4476,18 @@
     "chg_4w_pct":30.24
   },
   {
+    "date":"2026-12-23",
+    "category":"llm_token",
+    "index_key":"open_expenditure",
+    "index_name":"Open LLM Token Index",
+    "ticker":"",
+    "unit":"USD \/ M tokens",
+    "price_usd":0.414,
+    "chg_1d_pct":-2.01,
+    "chg_1w_pct":-4.65,
+    "chg_4w_pct":24.74
+  },
+  {
     "date":"2026-11-21",
     "category":"memory",
     "index_key":"ram-gddr6",
@@ -4741,6 +4873,18 @@
   },
   {
     "date":"2026-12-23",
+    "category":"memory",
+    "index_key":"ram-gddr6",
+    "index_name":"RAM Index · GDDR6",
+    "ticker":"",
+    "unit":"USD \/ GB",
+    "price_usd":20.53,
+    "chg_1d_pct":0.0,
+    "chg_1w_pct":1.84,
+    "chg_4w_pct":4.05
+  },
+  {
+    "date":"2026-12-24",
     "category":"memory",
     "index_key":"ram-gddr6",
     "index_name":"RAM Index · GDDR6",

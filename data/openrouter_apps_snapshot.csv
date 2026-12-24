@@ -119,3 +119,63 @@
 2026-12-24,week,26,Descript,0.504,6894315,video-gen
 2026-12-24,week,27,Orbio,0.413,1599641,
 2026-12-24,week,28,LangChain,0.406,15179382,agent-framework
+2026-12-25,day,3,pi,1.689,17452204,cli-agent
+2026-12-25,day,4,Claude Code,1.541,10566996,cli-agent
+2026-12-25,day,5,Hermes Agent,1.99,17481176,personal-agent|cli-agent
+2026-12-25,day,6,Strix,0.912,7728184,cli-agent|security|agent-framework
+2026-12-25,day,7,Kilo Code,0.76,9110259,cli-agent|ide-extension
+2026-12-25,day,9,Codex,0.578,8570247,cli-agent
+2026-12-25,day,10,DeepSeek Harness,0.45,2540243,cli-agent
+2026-12-25,day,11,omp,0.341,3553430,cli-agent
+2026-12-25,day,13,OpenClaw,0.255,2732284,personal-agent|cli-agent
+2026-12-25,day,14,OpenHands,0.232,1829140,cli-agent
+2026-12-25,day,15,stage1-hard-ds41-airgap-canary50,0.166,1623792,
+2026-12-25,day,16,HighLevel,0.139,1618498,
+2026-12-25,day,18,ISEKAI ZERO,0.132,1580868,game
+2026-12-25,day,19,Prime Intellect,0.114,1871228,
+2026-12-25,day,20,Perplexity AI,0.103,882408,research
+2026-12-25,day,21,LangChain,0.095,1894763,agent-framework
+2026-12-25,day,22,Orbio,0.089,181382,
+2026-12-25,day,23,HackerAI,0.086,656186,security
+2026-12-25,day,24,Nous Research API,0.084,1145473,general-chat
+2026-12-25,day,25,Portkey AI,0.082,16076277,programming-app
+2026-12-25,month,3,Claude Code,66.977,532525129,cli-agent
+2026-12-25,month,4,pi,43.663,442112087,cli-agent
+2026-12-25,month,5,Hermes Agent,58.535,528575570,personal-agent|cli-agent
+2026-12-25,month,6,Kilo Code,31.867,316110017,cli-agent|ide-extension
+2026-12-25,month,7,Codex,16.199,195593544,cli-agent
+2026-12-25,month,8,Strix,15.691,155425748,cli-agent|security|agent-framework
+2026-12-25,month,10,DeepSeek Harness,12.78,81035614,cli-agent
+2026-12-25,month,11,omp,11.421,111409989,cli-agent
+2026-12-25,month,12,OpenClaw,7.663,81150162,personal-agent|cli-agent
+2026-12-25,month,14,Portkey AI,5.548,599065693,programming-app
+2026-12-25,month,15,OpenHands,5.47,49911375,cli-agent
+2026-12-25,month,16,ISEKAI ZERO,4.011,50510879,game
+2026-12-25,month,19,HighLevel,3.185,44644796,
+2026-12-25,month,22,"Hello Minds, powered by Ethoswarm",2.286,13603184,roleplay|personal-agent|creative-writing
+2026-12-25,month,23,Freebuff,2.12,28733635,cli-agent
+2026-12-25,month,24,HackerAI,1.848,15886345,security
+2026-12-25,month,25,Descript,1.836,27136955,video-gen
+2026-12-25,month,26,Nous Research API,1.789,31237916,general-chat
+2026-12-25,month,27,LangChain,1.711,57262815,agent-framework
+2026-12-25,month,29,Orbio,1.504,6020229,
+2026-12-25,week,3,pi,15.554,133168624,cli-agent
+2026-12-25,week,4,Claude Code,14.531,102180761,cli-agent
+2026-12-25,week,5,Hermes Agent,16.814,146644707,personal-agent|cli-agent
+2026-12-25,week,6,Kilo Code,7.804,85187580,cli-agent|ide-extension
+2026-12-25,week,8,Strix,4.704,43236449,cli-agent|security|agent-framework
+2026-12-25,week,9,Codex,4.671,61530484,cli-agent
+2026-12-25,week,10,DeepSeek Harness,3.744,21790360,cli-agent
+2026-12-25,week,11,omp,2.939,27504381,cli-agent
+2026-12-25,week,13,OpenClaw,1.972,20717919,personal-agent|cli-agent
+2026-12-25,week,14,OpenHands,1.528,11855111,cli-agent
+2026-12-25,week,15,HighLevel,1.129,13996235,
+2026-12-25,week,16,ISEKAI ZERO,1.072,13332797,game
+2026-12-25,week,18,Portkey AI,0.789,120482858,programming-app
+2026-12-25,week,20,Nous Research API,0.721,10287987,general-chat
+2026-12-25,week,22,HackerAI,0.672,5074900,security
+2026-12-25,week,23,"Hello Minds, powered by Ethoswarm",0.608,3636253,roleplay|personal-agent|creative-writing
+2026-12-25,week,24,Freebuff,0.557,7303500,cli-agent
+2026-12-25,week,26,Descript,0.471,6382581,video-gen
+2026-12-25,week,27,LangChain,0.415,14783093,agent-framework
+2026-12-25,week,28,Sekai Agent,0.402,133953058,
