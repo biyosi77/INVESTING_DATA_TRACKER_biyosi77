@@ -1,4 +1,4 @@
-# DRAM · NAND Flash 일일 가격 브리핑 (2026-12-26 KST)
+# DRAM · NAND Flash 일일 가격 브리핑 (2026-12-27 KST)
 
 *by biyosi research*
 
@@ -23,8 +23,8 @@
 | **DDR4 16GB Contract** | $310.000 | 0.00% | 0.00% |
 | **NAND 128Gb MLC Contract** | $30.608 | 0.00% | +8.54% |
 
-- **누적 일수:** 951일
-- **생성 시각:** 2026-12-26 07:47:16 KST
+- **누적 일수:** 952일
+- **생성 시각:** 2026-12-27 07:47:05 KST
 
 ## 📌 참고 지표: AI 메모리 추정치 (MemoryIndex · 비실시간/추정)
 
@@ -32,8 +32,8 @@
 
 | 품목 | 참고가 (USD) | 단위 | 구분 | 기준일 (`as_of`) | 비고 |
 | :--- | :---: | :---: | :---: | :---: | :--- |
-| **HBM3 24GB 12-Hi Stack** (`HBM3-24G`) | $200.11 | USD / stack | reported | 2026-07 | — |
-| **HBM3E 36GB 12-Hi Stack** (`HBM3E-36G`) | $2,095.00 | USD / stack | reported | 2026-09-01 | — |
-| **HBM4 48GB 16-Hi Stack** (`HBM4-48G`) | $3,483.00 | USD / stack | reported | 2026-09-01 | — |
-| **DDR5 RDIMM 64GB (32x 16Gb)** (`RDIMM-64G`) | $1,804.00 | USD / module | derived | 2026-12-16 | — |
-| **Enterprise SSD 30.72TB QLC** (`eSSD-30T`) | $4,644.00 | USD / drive | estimate | 2026-Q2 | — |
+| **HBM3 24GB 12-Hi Stack** (`HBM3-24G`) | $200.01 | USD / stack | reported | 2026-07 | — |
+| **HBM3E 36GB 12-Hi Stack** (`HBM3E-36G`) | $2,102.00 | USD / stack | reported | 2026-09-01 | — |
+| **HBM4 48GB 16-Hi Stack** (`HBM4-48G`) | $3,491.00 | USD / stack | reported | 2026-09-01 | — |
+| **DDR5 RDIMM 64GB (32x 16Gb)** (`RDIMM-64G`) | $1,780.00 | USD / module | derived | 2026-12-16 | — |
+| **Enterprise SSD 30.72TB QLC** (`eSSD-30T`) | $4,634.00 | USD / drive | estimate | 2026-Q2 | — |

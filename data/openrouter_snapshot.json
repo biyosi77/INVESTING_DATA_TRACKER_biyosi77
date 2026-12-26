@@ -1,6 +1,6 @@
 {
-  "updated_at_kst": "2026-12-26 07:47:23 KST",
-  "snapshot_date": "2026-12-26",
+  "updated_at_kst": "2026-12-27 07:47:13 KST",
+  "snapshot_date": "2026-12-27",
   "latest_complete_week": "2026-12-14",
   "in_progress_week": "2026-12-21",
   "total_complete_weeks": 51,
@@ -32,115 +32,115 @@
     {
       "rank": 1,
       "app_title": "Hermes Agent",
-      "week_tokens_t": 16.36,
-      "week_requests": 142746139,
-      "month_tokens_t": 58.302
+      "week_tokens_t": 15.901,
+      "week_requests": 138861132,
+      "month_tokens_t": 58.155
     },
     {
       "rank": 2,
       "app_title": "pi",
-      "week_tokens_t": 15.392,
-      "week_requests": 134495095,
-      "month_tokens_t": 44.473
+      "week_tokens_t": 14.863,
+      "week_requests": 133043661,
+      "month_tokens_t": 44.994
     },
     {
       "rank": 3,
       "app_title": "Claude Code",
-      "week_tokens_t": 14.075,
-      "week_requests": 97977741,
-      "month_tokens_t": 66.757
+      "week_tokens_t": 13.468,
+      "week_requests": 91829223,
+      "month_tokens_t": 66.636
     },
     {
       "rank": 4,
       "app_title": "Kilo Code",
-      "week_tokens_t": 7.382,
-      "week_requests": 81846466,
-      "month_tokens_t": 31.419
+      "week_tokens_t": 6.947,
+      "week_requests": 77979597,
+      "month_tokens_t": 31.083
     },
     {
       "rank": 5,
       "app_title": "Codex",
-      "week_tokens_t": 4.89,
-      "week_requests": 64657229,
-      "month_tokens_t": 16.545
+      "week_tokens_t": 4.918,
+      "week_requests": 64805014,
+      "month_tokens_t": 16.678
     },
     {
       "rank": 6,
       "app_title": "Strix",
-      "week_tokens_t": 4.501,
-      "week_requests": 39797762,
-      "month_tokens_t": 15.775
+      "week_tokens_t": 4.252,
+      "week_requests": 35873381,
+      "month_tokens_t": 15.698
     },
     {
       "rank": 7,
       "app_title": "DeepSeek Harness",
-      "week_tokens_t": 3.878,
-      "week_requests": 22236949,
-      "month_tokens_t": 12.738
+      "week_tokens_t": 3.689,
+      "week_requests": 20352629,
+      "month_tokens_t": 12.741
     },
     {
       "rank": 8,
       "app_title": "omp",
-      "week_tokens_t": 2.803,
-      "week_requests": 26436679,
-      "month_tokens_t": 11.378
+      "week_tokens_t": 2.626,
+      "week_requests": 25212855,
+      "month_tokens_t": 11.297
     },
     {
       "rank": 9,
       "app_title": "OpenClaw",
-      "week_tokens_t": 1.92,
-      "week_requests": 20232387,
-      "month_tokens_t": 7.634
+      "week_tokens_t": 1.897,
+      "week_requests": 19975779,
+      "month_tokens_t": 7.615
     },
     {
       "rank": 10,
       "app_title": "OpenHands",
-      "week_tokens_t": 1.538,
-      "week_requests": 11938919,
-      "month_tokens_t": 5.519
+      "week_tokens_t": 1.503,
+      "week_requests": 11702764,
+      "month_tokens_t": 5.488
     }
   ],
   "macro_categories": [
     {
       "category_key": "software",
       "category_label": "Software",
-      "spend_share_pct": 39.49,
-      "token_share_pct": 51.78
+      "spend_share_pct": 39.63,
+      "token_share_pct": 52.15
     },
     {
       "category_key": "data",
       "category_label": "Data",
-      "spend_share_pct": 25.04,
-      "token_share_pct": 24.11
+      "spend_share_pct": 24.96,
+      "token_share_pct": 23.67
     },
     {
       "category_key": "information",
       "category_label": "Information",
-      "spend_share_pct": 12.45,
-      "token_share_pct": 8.64
+      "spend_share_pct": 12.33,
+      "token_share_pct": 8.67
     },
     {
       "category_key": "writing",
       "category_label": "Writing",
-      "spend_share_pct": 6.46,
-      "token_share_pct": 3.86
+      "spend_share_pct": 6.44,
+      "token_share_pct": 3.84
     },
     {
       "category_key": "assistance",
       "category_label": "Assistance",
-      "spend_share_pct": 6.34,
-      "token_share_pct": 6.35
+      "spend_share_pct": 6.33,
+      "token_share_pct": 6.39
     },
     {
       "category_key": "creative",
       "category_label": "Creative",
-      "spend_share_pct": 5.57,
-      "token_share_pct": 3.63
+      "spend_share_pct": 5.63,
+      "token_share_pct": 3.66
     },
     {
       "category_key": "media",
       "category_label": "Media",
-      "spend_share_pct": 4.49,
+      "spend_share_pct": 4.52,
       "token_share_pct": 1.13
     },
     {
